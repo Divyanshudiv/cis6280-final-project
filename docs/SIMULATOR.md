@@ -13,7 +13,7 @@ Detailed material parameters, support-graph scoring rules, and dataset schemas a
 
 ## Installation and Interactive Playback
 
-Run from the repository root. Setup creates a virtual environment, installs dependencies, and downloads the Sharpa hand assets (`Python 3.12` is the default interpreter; override with `PYTHON_BIN=python3.11 bash scripts/setup.sh`):
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run from the repository root. Setup creates a virtual environment with `uv venv` using `python3` (Python 3.10 or newer), installs dependencies with `uv pip install`, and downloads the Sharpa hand assets. To choose a different interpreter, run `PYTHON_BIN=python3.12 bash scripts/setup.sh`. An existing `.venv` is reused:
 
 ```bash
 bash scripts/setup.sh

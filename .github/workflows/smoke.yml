@@ -20,6 +20,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: astral-sh/setup-uv@v9
+        with:
+          version: '0.13.7'
       - name: Install software rendering libraries
         run: sudo apt-get update && sudo apt-get install -y libosmesa6 libgl1
       - name: Prepare environment

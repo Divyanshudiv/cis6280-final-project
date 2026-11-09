@@ -1,3 +1,4 @@
+
 #!/usr/bin/env bash
 # Prepare a local checkout and download the pinned Sharpa Wave hand assets.
 set -euo pipefail
@@ -8,11 +9,21 @@ case "${1:-}" in
   --minimal) requirements=requirements-lock.txt ;;
   *) echo "Usage: bash scripts/setup.sh [--worldmodel|--minimal]" >&2; exit 2 ;;
 esac
-if [[ ! -x .venv/bin/python ]]; then
-  "${PYTHON_BIN:-python3.12}" -m venv .venv
+if ! command -v uv >/dev/null 2>&1; then
+  echo 'uv is required. Install it from https://docs.astral.sh/uv/getting-started/installation/ and rerun this script.' >&2
+  exit 1
 fi
-.venv/bin/python -m pip install -r "$requirements"
-.venv/bin/python -m pip install -e . --no-deps
+if [[ ! -x .venv/bin/python ]]; then
+  python_bin="${PYTHON_BIN:-python3}"
+  if ! command -v "$python_bin" >/dev/null 2>&1; then
+    echo "Python interpreter '$python_bin' not found. Install Python 3.10+ or set PYTHON_BIN to its executable." >&2
+    exit 1
+  fi
+  "$python_bin" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else "Python 3.10 or newer is required.")'
+  uv venv --python "$python_bin" .venv
+fi
+uv pip install --python .venv/bin/python -r "$requirements"
+uv pip install --python .venv/bin/python -e . --no-deps
 .venv/bin/python scripts/fetch_assets.py
 .venv/bin/python -c 'from cube_pick.varied_boxes import VariedBoxEnv; VariedBoxEnv(seed=0).close()'
 echo 'Environment ready. Run tests with: .venv/bin/python -m unittest discover -s tests -v'

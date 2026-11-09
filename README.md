@@ -15,11 +15,13 @@ Start with **[`assignment/README.md`](assignment/README.md)** for an overview of
 
 ## Local Installation
 
-If you are running the training track or evaluating planners locally on Linux or macOS, create the Python environment and download the Sharpa Wave hand meshes with the setup script:
+If you are running the training track or evaluating planners locally on Linux or macOS, install [uv](https://docs.astral.sh/uv/getting-started/installation/), then create the Python environment and download the Sharpa Wave hand meshes with the setup script:
 
 ```bash
 bash scripts/setup.sh
 ```
+
+Setup uses `uv venv` with `python3` (Python 3.10 or newer) to create `.venv`, then installs the pinned dependencies and this project with `uv pip install`. To choose a different interpreter, run `PYTHON_BIN=python3.12 bash scripts/setup.sh`. An existing `.venv` is reused.
 
 For headless GPU rendering on Linux servers, set `export MUJOCO_GL=egl` before running data collection or evaluation. Interactive viewer scripts and the full simulator specification are documented in:
 
