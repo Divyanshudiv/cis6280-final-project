@@ -63,14 +63,24 @@ def make_agent(kind, checkpoint, world_model, config):
     key = (kind, checkpoint, world_model, json.dumps(config, sort_keys=True))
     if key not in _worker:
         _worker.clear()
-        from assignment.training.planning.agent import GoalPlanningAgent, LatentPolicyAgent
         kwargs = dict(config)
         if world_model:
             kwargs.setdefault('world_model', world_model)
         if kind == 'df':
+            from assignment.training.planning.agent import LatentPolicyAgent
             _worker[key] = LatentPolicyAgent(checkpoint, 'cuda', **kwargs)
         elif kind == 'goal':
+            from assignment.training.planning.agent import GoalPlanningAgent
             _worker[key] = GoalPlanningAgent(checkpoint, 'cuda', **kwargs)
+        elif kind == 'rgb-servo':
+            from assignment.training.planning.visual_servo import VisualServoAgent
+            _worker[key] = VisualServoAgent(**kwargs)
+        elif kind == 'contact':
+            from assignment.training.planning.constrained_contact_planning import ConstrainedContactAgent
+            _worker[key] = ConstrainedContactAgent(checkpoint, 'cuda', **kwargs)
+        elif kind == 'contact-mcts':
+            from assignment.training.planning.option_mcts import OptionMCTSAgent
+            _worker[key] = OptionMCTSAgent(checkpoint, 'cuda', **kwargs)
         else:
             raise ValueError(kind)
     return _worker[key]
@@ -97,9 +107,11 @@ def run_episode(job):
     agent = make_agent(kind, checkpoint, world_model, config)
     episode_seed = seed + 1_000_000*sample_seed
     goal_frames = None
-    if kind == 'goal':
+    if kind in ('goal', 'contact', 'contact-mcts'):
         goal_frames, init_frame = scene_goal_frames(goals, seed)
         agent.reset(goal_frames, init_frame, episode_seed)
+    elif kind == 'rgb-servo':
+        agent.reset()
     else:
         agent.reset(episode_seed)
     task = TaskConfig(**task_kwargs)
@@ -137,7 +149,7 @@ def run_episode(job):
         from assignment.training.data.recording import write_video
         Path(video).parent.mkdir(parents=True, exist_ok=True)
         write_video(Path(video), [f[None] for f in frames], STRIDE)
-    goal_info = dict(goal_index=agent.index, goals=len(goal_frames)) if kind == 'goal' else {}
+    goal_info = dict(goal_index=agent.index, goals=len(goal_frames)) if goal_frames is not None else {}
     return dict(scene_seed=seed, success=success, steps=step+1, max_placed=int(max_placed), **goal_info,
                 final_count=int(info.get('count', 0)), first_placement_step=first_placement, ground_falls=int(ground),
                 grasp_steps=int(touched), lifted_steps=int(lifted), stage_steps=stage_steps, agent_s=round(agent_s, 1),
@@ -150,11 +162,11 @@ def tag(config):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('checkpoints', nargs='+', type=Path)
+    p.add_argument('checkpoints', nargs='*', type=Path, help='Policy checkpoint paths (omit for rgb-servo)')
     p.add_argument('--world-model', type=Path, default=None,
                    help="Optional world-model checkpoint path (overrides info['encoder'] in the policy checkpoint)")
-    p.add_argument('--kind', choices=('df', 'goal'), default='df')
-    p.add_argument('--goals', type=Path, default=None, help='goals.npz from assignment.training.planning.goals (--kind goal)')
+    p.add_argument('--kind', choices=('df', 'goal', 'rgb-servo', 'contact', 'contact-mcts'), default='df')
+    p.add_argument('--goals', type=Path, default=None, help='Subgoal archive for goal, contact and contact-mcts')
     p.add_argument('--configs', nargs='+', default=['{}'], help='JSON agent kwargs, e.g. {"generate": 16, "execute": 1}')
     p.add_argument('--split', default='val')
     p.add_argument('--start-seed', type=int, default=100000)
@@ -171,8 +183,15 @@ def main():
     p.add_argument('--workers', type=int, default=8)
     p.add_argument('--out-dir', type=Path, default=None, help='Defaults to <checkpoint dir>/eval')
     args = p.parse_args()
-    if args.kind == 'goal' and args.goals is None:
-        p.error('--kind goal requires --goals')
+    if args.kind == 'rgb-servo':
+        if args.checkpoints or args.world_model or args.goals:
+            p.error('rgb-servo takes camera images only. Omit checkpoints, --world-model and --goals.')
+        if args.resolution != 128:
+            p.error('rgb-servo requires 128-pixel views for its camera calibration')
+    elif not args.checkpoints:
+        p.error(f'--kind {args.kind} requires a policy checkpoint')
+    if args.kind in ('goal', 'contact', 'contact-mcts') and args.goals is None:
+        p.error(f'--kind {args.kind} requires --goals')
     from assignment.training.data.signals import scene_split
     seeds, seed = [], args.start_seed
     while len(seeds) < args.scenes:
@@ -185,11 +204,13 @@ def main():
     wm = str(args.world_model) if args.world_model else None
     with ProcessPoolExecutor(args.workers, mp_context=ctx, initializer=init_worker,
                              initargs=(ctx.Value('i', 0), gpus)) as pool:
-        for checkpoint in args.checkpoints:
+        for checkpoint in args.checkpoints or [None]:
+            policy = str(checkpoint) if checkpoint else None
+            prefix = f'{checkpoint.parent.name}.{checkpoint.stem}.{args.kind}' if checkpoint else args.kind
+            out_dir = args.out_dir or (checkpoint.parent/'eval' if checkpoint else Path('outputs/rgb-servo'))
             for config in map(json.loads, args.configs):
                 for sample_seed in args.sample_seeds:
-                    out_dir = args.out_dir or checkpoint.parent/'eval'
-                    name = f'{checkpoint.parent.name}.{checkpoint.stem}.{args.kind}.{tag(config)}.{args.split}-t{args.target_count}'
+                    name = f'{prefix}.{tag(config)}.{args.split}-t{args.target_count}'
                     if args.world_model:
                         name += f'.wm-{args.world_model.parent.name}-{args.world_model.stem}'
                     if args.goals:
@@ -198,20 +219,21 @@ def main():
                     if sample_seed:
                         name += f'.sample{sample_seed}'
                     t0 = time.time()
-                    jobs = [(args.kind, str(checkpoint), wm, config, s, task, args.resolution,
+                    jobs = [(args.kind, policy, wm, config, s, task, args.resolution,
                              str(out_dir/'videos'/f'{name}.s{s}.mp4') if i < args.videos else None,
                              args.goals and str(args.goals), sample_seed)
                             for i, s in enumerate(seeds)]
                     results = list(pool.map(run_episode, jobs))
                     summary = summarize(results, args.target_count)
                     summary['mean_max_placed'] = float(np.mean([r['max_placed'] for r in results]))
-                    report = dict(code=code_version(), kind=args.kind, policy=str(checkpoint), world_model=wm, config=config, split=args.split,
+                    summary['mean_final_count'] = float(np.mean([r['final_count'] for r in results]))
+                    report = dict(code=code_version(), kind=args.kind, policy=policy, world_model=wm, config=config, split=args.split,
                                   goals=args.goals and str(args.goals), sample_seed=sample_seed,
                                   seeds=[seeds[0], seeds[-1]], task=task, summary=summary,
                                   wall_s=round(time.time()-t0, 1), episodes=results)
                     out_dir.mkdir(parents=True, exist_ok=True)
                     (out_dir/f'{name}.json').write_text(json.dumps(report, indent=1))
-                    print(json.dumps(dict(policy=str(checkpoint), config=config, sample_seed=sample_seed,
+                    print(json.dumps(dict(policy=policy, config=config, sample_seed=sample_seed,
                                           **summary, wall_s=report['wall_s'])), flush=True)
 
 

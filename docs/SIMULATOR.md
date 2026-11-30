@@ -23,12 +23,9 @@ bash scripts/setup.sh
 
 # Physics-only rollout; no graphics context or window required.
 .venv/bin/python scripts/play_varied_boxes.py --seed 1000 --headless
-
-# Simulator and assignment unit tests.
-.venv/bin/python -m unittest discover -s tests -v
 ```
 
-On Linux, use `.venv/bin/python` instead of `mjpython` for interactive playback. For offscreen RGB rendering on headless Linux servers, set `export MUJOCO_GL=egl` (GPU) or `export MUJOCO_GL=osmesa` (CPU software rendering, as in [`.github/workflows/smoke.yml`](../.github/workflows/smoke.yml)).
+On Linux, use `.venv/bin/python` instead of `mjpython` for interactive playback. For offscreen RGB rendering on headless Linux servers, set `export MUJOCO_GL=egl` (GPU) or `export MUJOCO_GL=osmesa` (CPU software rendering).
 
 ## Observation and Action Interface
 

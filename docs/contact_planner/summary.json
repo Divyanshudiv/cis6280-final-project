@@ -1,0 +1,112 @@
+{
+  "overall": {
+    "episodes": 900,
+    "success": 0.33444444444444443,
+    "reached": {
+      "placed>=1": 0.9655555555555555,
+      "placed>=2": 0.9111111111111111,
+      "placed>=3": 0.5822222222222222,
+      "placed>=4": 0.4122222222222222
+    },
+    "max_placed_hist": {
+      "0": 31,
+      "1": 49,
+      "2": 296,
+      "3": 153,
+      "4": 371
+    },
+    "grasped": 0.9988888888888889,
+    "lifted": 0.9966666666666667,
+    "mean_steps_success": 1763.109634551495,
+    "ground_fall_episodes": 0.044444444444444446,
+    "mean_peak": 2.871111111111111,
+    "mean_final": 2.658888888888889,
+    "final_ge2": 775,
+    "strict_success": 301
+  },
+  "per_seed": {
+    "0": {
+      "episodes": 300,
+      "success": 0.3233333333333333,
+      "reached": {
+        "placed>=1": 0.9566666666666667,
+        "placed>=2": 0.9166666666666666,
+        "placed>=3": 0.5933333333333334,
+        "placed>=4": 0.4066666666666667
+      },
+      "max_placed_hist": {
+        "0": 13,
+        "1": 12,
+        "2": 97,
+        "3": 56,
+        "4": 122
+      },
+      "grasped": 1.0,
+      "lifted": 0.9966666666666667,
+      "mean_steps_success": 1763.7938144329896,
+      "ground_fall_episodes": 0.05333333333333334,
+      "mean_peak": 2.8733333333333335,
+      "mean_final": 2.6333333333333333,
+      "final_ge2": 254,
+      "strict_success": 97
+    },
+    "2": {
+      "episodes": 300,
+      "success": 0.34,
+      "reached": {
+        "placed>=1": 0.9833333333333333,
+        "placed>=2": 0.9166666666666666,
+        "placed>=3": 0.6033333333333334,
+        "placed>=4": 0.42333333333333334
+      },
+      "max_placed_hist": {
+        "0": 5,
+        "1": 20,
+        "2": 94,
+        "3": 54,
+        "4": 127
+      },
+      "grasped": 1.0,
+      "lifted": 1.0,
+      "mean_steps_success": 1761.421568627451,
+      "ground_fall_episodes": 0.03666666666666667,
+      "mean_peak": 2.9266666666666667,
+      "mean_final": 2.6966666666666668,
+      "final_ge2": 262,
+      "strict_success": 102
+    },
+    "3": {
+      "episodes": 300,
+      "success": 0.34,
+      "reached": {
+        "placed>=1": 0.9566666666666667,
+        "placed>=2": 0.9,
+        "placed>=3": 0.55,
+        "placed>=4": 0.4066666666666667
+      },
+      "max_placed_hist": {
+        "0": 13,
+        "1": 17,
+        "2": 105,
+        "3": 43,
+        "4": 122
+      },
+      "grasped": 0.9966666666666667,
+      "lifted": 0.9933333333333333,
+      "mean_steps_success": 1764.1470588235295,
+      "ground_fall_episodes": 0.043333333333333335,
+      "mean_peak": 2.8133333333333335,
+      "mean_final": 2.6466666666666665,
+      "final_ge2": 259,
+      "strict_success": 102
+    }
+  },
+  "max_placed_layout_bootstrap_95": [
+    2.761111111111111,
+    2.9788888888888887
+  ],
+  "final_count_layout_bootstrap_95": [
+    2.55,
+    2.7677777777777774
+  ]
+}

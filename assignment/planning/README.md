@@ -57,3 +57,7 @@ The full benchmark runs the 300 validation scenes with three policy seeds (`0`, 
 Results vary noticeably with the policy seed (the no-planning baseline ranges from 1.21 to 1.31 mean boxes across the three seeds), so compare planners on the same scenes and seeds and report the average. The evaluation command is in Stage 5 of the [training track](../training/README.md).
 
 Treat these 300 validation scenes as a development set. Competition details, including the held-out evaluation scenes, submission format, and compute limits, will be announced separately.
+
+## Project planners
+
+The Python evaluator provides `--kind contact` and `--kind contact-mcts`. Both use the frozen policy and world model. They reached 2.871 and 3.162 mean peak boxes, respectively, on the full public benchmark. The `--kind rgb-servo` comparison runs the calibrated visual controller directly from camera images. [Methods and commands](../../docs/contact_planner/README.md) · [RGB comparison](../../docs/contact_planner/evaluation/rgb-servo/README.md)

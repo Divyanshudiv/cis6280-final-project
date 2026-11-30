@@ -26,4 +26,4 @@ uv pip install --python .venv/bin/python -r "$requirements"
 uv pip install --python .venv/bin/python -e . --no-deps
 .venv/bin/python scripts/fetch_assets.py
 .venv/bin/python -c 'from cube_pick.varied_boxes import VariedBoxEnv; VariedBoxEnv(seed=0).close()'
-echo 'Environment ready. Run tests with: .venv/bin/python -m unittest discover -s tests -v'
+echo 'Environment ready.'
