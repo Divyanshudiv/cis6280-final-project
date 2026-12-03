@@ -1,8 +1,12 @@
 """Download only the official right-hand model and meshes, at a pinned commit."""
 import concurrent.futures
 import hashlib
+from http.client import IncompleteRead
 import json
 from pathlib import Path
+import sys
+import time
+from urllib.error import HTTPError
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -13,10 +17,25 @@ DEST = ROOT / "assets" / "sharpa"
 HAND = "wave_01/right_sharpa_wave/"
 
 
+def download(path):
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(BASE + path, timeout=60) as response:
+                return response.read()
+        except (OSError, IncompleteRead) as error:
+            if isinstance(error, HTTPError) and error.code not in (408, 429) and error.code < 500:
+                raise
+            if attempt == 3:
+                raise
+            delay = 2**attempt
+            print(f"Retrying {path} in {delay}s after {error}", file=sys.stderr, flush=True)
+            time.sleep(delay)
+
+
 def fetch(path):
     dest = DEST / path
     if not dest.exists():
-        data = urllib.request.urlopen(BASE + path, timeout=60).read()
+        data = download(path)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
     return {"path": path, "sha256": hashlib.sha256(dest.read_bytes()).hexdigest(), "bytes": dest.stat().st_size}

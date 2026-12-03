@@ -4,7 +4,7 @@ Start with `--kind contact-mcts --configs '{}'`. On the 300 public validation la
 
 ## Set up a Linux GPU checkout
 
-Use a GPU node with an NVIDIA driver, EGL and `uv`. The benchmark host used Python 3.13, PyTorch 2.14 with CUDA 13.0, and NVIDIA RTX 4000 Ada GPUs. Run the commands from the repository root after cloning. The setup script installs the pinned dependencies and fetches the Sharpa hand meshes, including the STL files the simulator needs. [Setup script](scripts/setup.sh)
+Use a GPU node with an NVIDIA driver, EGL and `uv`. The benchmark host used Python 3.13, PyTorch 2.14 with CUDA 13.0, and NVIDIA RTX 4000 Ada GPUs. Run the commands from the repository root after cloning. The setup script installs the pinned dependencies and fetches the Sharpa hand meshes, including the STL files the simulator needs. It retries interrupted transfers and reuses completed files when rerun. [Setup script](scripts/setup.sh)
 
 ```bash
 git clone https://github.com/Divyanshudiv/cis6280-final-project.git
