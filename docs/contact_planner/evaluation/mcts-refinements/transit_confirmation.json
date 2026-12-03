@@ -1,0 +1,101 @@
+{
+  "arms": {
+    "incumbent": {
+      "max_placed": 3.35,
+      "final_count": 3.0,
+      "success": 0.3375,
+      "agent_s": 29.2825,
+      "n": 80,
+      "strict": 27,
+      "peak4": 42,
+      "delta": {
+        "max_placed": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "final_count": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "success": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "common_stage1": {
+        "n": 80,
+        "mean_steps_saved": 0
+      },
+      "common_stage2": {
+        "n": 77,
+        "mean_steps_saved": 0
+      },
+      "common_stage3": {
+        "n": 69,
+        "mean_steps_saved": 0
+      },
+      "common_stage4": {
+        "n": 42,
+        "mean_steps_saved": 0
+      }
+    },
+    "transit": {
+      "max_placed": 3.35,
+      "final_count": 2.7625,
+      "success": 0.3625,
+      "agent_s": 28.725,
+      "n": 80,
+      "strict": 29,
+      "peak4": 42,
+      "delta": {
+        "max_placed": {
+          "mean": 0.0,
+          "ci95": [
+            -0.15,
+            0.1375
+          ]
+        },
+        "final_count": {
+          "mean": -0.2375,
+          "ci95": [
+            -0.5625,
+            0.075
+          ]
+        },
+        "success": {
+          "mean": 0.025,
+          "ci95": [
+            -0.1,
+            0.15
+          ]
+        }
+      },
+      "common_stage1": {
+        "n": 80,
+        "mean_steps_saved": 10.6
+      },
+      "common_stage2": {
+        "n": 77,
+        "mean_steps_saved": 40.493506493506494
+      },
+      "common_stage3": {
+        "n": 65,
+        "mean_steps_saved": 68.16923076923077
+      },
+      "common_stage4": {
+        "n": 34,
+        "mean_steps_saved": 110.1470588235294
+      }
+    }
+  },
+  "advance": false
+}

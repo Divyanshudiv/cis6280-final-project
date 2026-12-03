@@ -103,9 +103,27 @@ class ApproachGuide:
 
 
 class OptionMCTSAgent(ConstrainedContactAgent):
-    def __init__(self, *args, **kwargs):
+    def __init__(
+        self,
+        *args,
+        support_weight=0.0,
+        early_inspection=False,
+        empty_travel_scale=1.0,
+        carry_speed=1.0,
+        **kwargs,
+    ):
+        if not math.isfinite(support_weight) or support_weight < 0:
+            raise ValueError("support_weight must be finite and nonnegative")
+        if not isinstance(early_inspection, bool):
+            raise ValueError("early_inspection must be a boolean")
+        if not all(math.isfinite(rate) and rate > 0 for rate in (empty_travel_scale, carry_speed)):
+            raise ValueError("Travel speeds must be finite and positive")
         super().__init__(*args, **kwargs)
+        self.guide.empty_travel_scale = empty_travel_scale
+        self.guide.carry_speed = carry_speed
         self.option_tracker = ApproachGuide(self.guide)
+        self.support_weight = support_weight
+        self.early_inspection = early_inspection
 
     def reset(self, *args, **kwargs):
         super().reset(*args, **kwargs)
@@ -113,6 +131,29 @@ class OptionMCTSAgent(ConstrainedContactAgent):
             (self.generator.initial_seed() + 127723) % (2**63 - 1)
         )
         self.event_cursor = 0
+        self.inspection_streak = 0
+        self.inspection_frame = None
+
+    def step(self, frame):
+        if self.early_inspection:
+            self.inspection_frame = frame
+        return super().step(frame)
+
+    def _check_inspection(self, current):
+        guide = self.guide
+        if guide.phase != "inspect" or guide.age < 10 or guide.retreat_failed or len(guide.placed) >= 3:
+            self.inspection_streak = 0
+            return
+        _, released, counts = self.score.count_release.features(current - self.initial)
+        level = len(guide.placed) + 1
+        verified = (
+            counts.cpu().numpy()[level:].sum() >= 0.85
+            and released.item() >= 0.80
+            and min(guide.top_face_votes(self.inspection_frame, guide.boxes[guide.index])) >= 5
+        )
+        self.inspection_streak = self.inspection_streak + 1 if verified else 0
+        if self.inspection_streak == 2:
+            guide.transition("settle", early_inspection=True, inspected_for=guide.age)
 
     def _constrain_proposals(self, blocks):
         scale = blocks.new_tensor(self.a_std)
@@ -120,6 +161,8 @@ class OptionMCTSAgent(ConstrainedContactAgent):
         return ((blocks * scale + mean).clamp(-1, 1) - mean) / scale
 
     def _proposals(self, z):
+        if self.early_inspection:
+            self._check_inspection(z)
         events = self.guide.events[self.event_cursor :]
         if any(event["to_phase"] == "clear" for event in events):
             self.choose_option(z)
@@ -133,6 +176,12 @@ class OptionMCTSAgent(ConstrainedContactAgent):
         n = len(boxes)
         if n < 2:
             return None
+        # Prefer a wider support surface and a lower partial tower. The spans
+        # normalize RGB-estimated sizes using the documented box inventory.
+        sizes = np.stack([guide.boxes[i].size for i in boxes])
+        width_bonus = 0.55 * (sizes[:, 0] - sizes[:, 0].min()) / 0.010
+        height_bonus = 0.45 * (sizes[:, 2].max() - sizes[:, 2]) / 0.030
+        support = self.support_weight * (width_bonus + height_bonus)
         tracker = self.option_tracker
         tracker.boxes, tracker.targets, tracker.goal = guide.boxes, guide.targets, guide.goal
         context = ((current - self.z_mean) / self.z_std)[None, None].expand(n, -1, -1)
@@ -206,7 +255,7 @@ class OptionMCTSAgent(ConstrainedContactAgent):
             cost = self.score(full, self.initial, current, self.goals[self.index], gap)
             stages = self.score.stages(full[:, 3:] - self.initial)
             gain = -cost / gap + 0.45 * (stages[..., 1] * stages[..., 2]).amax(1)
-            totals[j, k] += float(gain.item())
+            totals[j, k] += float(gain.item()) + support[j]
             visits[j, k] += 1
         means = totals.sum(1) / visits.sum(1)
         winner = int(np.argmax(means))

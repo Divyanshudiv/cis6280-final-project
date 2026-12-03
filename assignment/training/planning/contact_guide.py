@@ -18,8 +18,15 @@ ROTATION = np.array([[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]])
 ACTION_SCALE = np.r_[np.full(3, 0.015), np.full(22, 0.15)]
 
 
+def carry_speed_scale(distance, cruise_speed):
+    """Return to nominal lateral speed within 45 mm of the support."""
+    return 1.0 + (cruise_speed - 1.0) * np.clip((distance - 0.045) / 0.090, 0.0, 1.0)
+
+
 class ContactGuide:
     def __init__(self):
+        self.empty_travel_scale = 1.0
+        self.carry_speed = 1.0
         calibration = json.loads((ROOT / "assets/sharpa-size-grasps.json").read_text())
         self.joint_names = calibration["joint_names"]
         self.profiles = calibration["profiles"]
@@ -114,6 +121,19 @@ class ContactGuide:
                 self.source[:2] = estimate.position[:2]
         return estimate
 
+    def top_face_votes(self, frame, box):
+        """Count pixels of the expected top box color in each camera view."""
+        masks = self.perception.masks(frame)
+        upper = np.r_[self.goal, self.stack_height + 0.75 * box.size[2]]
+        votes = []
+        for view in range(2):
+            x, y = np.rint(self.perception.camera.project(upper, view)).astype(int)
+            patch = masks[view][box.color][
+                max(0, y - 2) : min(128, y + 3), max(0, x - 2) : min(128, x + 3)
+            ]
+            votes.append(int(patch.sum()))
+        return votes
+
     def decide(self, frame):
         if self.phase == "initialize":
             self.boxes = self.perception.initialize(frame)
@@ -193,15 +213,7 @@ class ContactGuide:
         elif phase == "settle" and self.age >= 15:
             predicted = np.r_[self.goal, self.stack_height + box.size[2] / 2]
             placed = self.perception.at_height(frame, box, predicted)
-            masks = self.perception.masks(frame)
-            upper = np.r_[self.goal, self.stack_height + 0.75 * box.size[2]]
-            votes = []
-            for view in range(2):
-                x, y = np.rint(self.perception.camera.project(upper, view)).astype(int)
-                patch = masks[view][box.color][
-                    max(0, y - 2) : min(128, y + 3), max(0, x - 2) : min(128, x + 3)
-                ]
-                votes.append(int(patch.sum()))
+            votes = self.top_face_votes(frame, box)
             visible = (
                 placed.observed
                 and np.linalg.norm(placed.position[:2] - self.goal) < 0.045
@@ -254,6 +266,8 @@ class ContactGuide:
             desired[:3] = self.targets[:3] + (0.8 / 5) * (np.r_[self.goal, self.clearance] - pos)
             desired[3:] = self.closed
             limits[:3] = [0.004, 0.004, 0.003]
+            if self.carry_speed != 1.0:
+                limits[:2] *= carry_speed_scale(np.linalg.norm(pos[:2] - self.goal), self.carry_speed)
         elif phase == "lower":
             desired[:3] = np.r_[self.goal, self.stack_height + box.size[2] / 2 + 0.002] - self.holding_offset
             desired[3:] = self.closed
@@ -263,4 +277,6 @@ class ContactGuide:
             desired[3:] = self.closed + (self.open - self.closed) * min(1.0, (self.age + 1) / 25)
         elif phase == "inspect":
             desired[:3] = np.array([-0.10, -0.25, max(0.25, self.clearance)]) - self.offset
+        if self.empty_travel_scale != 1.0 and phase in ("clear", "approach", "inspect"):
+            limits[:3] *= self.empty_travel_scale
         return desired, limits

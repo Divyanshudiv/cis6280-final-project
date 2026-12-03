@@ -2,6 +2,8 @@
 
 This repository contains the MuJoCo dexterous manipulation simulator and the **CIS 6280 course assignment on four-box stacking with a latent world model**. A simulated 22-joint Sharpa Wave five-finger hand mounted on a 3-DoF wrist stage must grasp and stack four boxes (two 55 mm and two 85 mm tall) in a goal zone using only two wrist-camera RGB views.
 
+For a new GPU checkout, start with the setup, one-episode check, best planner configuration and proposed first training experiment in the [GPU handoff](CODEX_HANDOFF.md).
+
 <p align="center">
   <img src="docs/env_demo.gif" width="480" alt="Four-box stacking in VariedBoxEnv (front and side views)" />
 </p>
@@ -25,6 +27,8 @@ The contact planner with Monte Carlo tree search (MCTS) reached **3.162 mean pea
 | Contact + MCTS | World-model search over which box to pick next, followed by contact-constrained planning | 900 | **3.162** | **2.752** |
 
 The 900-episode rows cover 300 layouts and three policy seeds. The baseline's published mean peak is 1.41. The RGB controller is a deterministic, model-free comparison measured on 30 layouts. [Full benchmark and evaluator JSONs](docs/contact_planner/evaluation/README.md) · [All four methods on the same 30 layouts](docs/contact_planner/evaluation/rgb-servo/README.md) · [Reproduction commands](docs/contact_planner/README.md)
+
+Follow-up experiments test box ordering, hand speed and early visual inspection while retaining MCTS and both frozen models. The training proposal uses physical outcomes of competing actions to decide whether to improve the value function, predictor or policy. [Planning experiments](docs/contact_planner/evaluation/mcts-refinements/README.md) · [Training-track design](docs/contact_planner/training_track.md)
 
 ## Local Installation
 

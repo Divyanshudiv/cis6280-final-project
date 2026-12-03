@@ -1,0 +1,58 @@
+{
+  "episodes": 24,
+  "layouts": 12,
+  "observations": 8533,
+  "data": "Archived contact-planner confirmation_cuda. Recorded observed latents before action at each 5-step boundary; reset excluded. Sensor-domain diagnostic, not MCTS rollout prediction.",
+  "by_true_count": {
+    "0": {
+      "n": 2177,
+      "episodes": 24,
+      "expected_count": 0.09038517476163452,
+      "count_mae": 0.09038517476163452,
+      "modal_recall": 0.9770326136885622,
+      "mean_p4": 0.005670592991496596
+    },
+    "1": {
+      "n": 2308,
+      "episodes": 24,
+      "expected_count": 1.07654738156819,
+      "count_mae": 0.14299131091361286,
+      "modal_recall": 0.8830155979202773,
+      "mean_p4": 0.007638366334311797
+    },
+    "2": {
+      "n": 2071,
+      "episodes": 23,
+      "expected_count": 2.008250871238819,
+      "count_mae": 0.10572866176649431,
+      "modal_recall": 0.889425398358281,
+      "mean_p4": 0.0077804044915310575
+    },
+    "3": {
+      "n": 1952,
+      "episodes": 20,
+      "expected_count": 2.9073509638671013,
+      "count_mae": 0.11093960250498819,
+      "modal_recall": 0.9334016393442623,
+      "mean_p4": 0.02199943165132787
+    },
+    "4": {
+      "n": 25,
+      "episodes": 16,
+      "expected_count": 3.6848118019104006,
+      "count_mae": 0.31518819808959964,
+      "modal_recall": 0.72,
+      "mean_p4": 0.7211992037622258
+    }
+  },
+  "release_at_four": {
+    "0": {
+      "frames": 0,
+      "mean_predicted_free": null
+    },
+    "1": {
+      "frames": 25,
+      "mean_predicted_free": 0.7786007434129715
+    }
+  }
+}

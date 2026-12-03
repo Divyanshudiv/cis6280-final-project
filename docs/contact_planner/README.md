@@ -42,6 +42,8 @@ To reproduce MCTS, change the last command to use `--kind contact-mcts` and `--o
 
 ## Training on the new server
 
+The proposed first experiment measures whether MCTS overlooks successful branches or needs better diffusion proposals. It uses training layouts visited by the planner. [Training-track experiment design](training_track.md)
+
 The original five-stage pipeline is included. Stage 4 adapts the predictor while freezing the image encoder. For the released-data procedure, fetch the on-policy rollout shards and Stage 2 initializer, then follow the training track's Stage 4 command. The Stage 4 trainer uses one GPU per run. Stage 2 supports distributed training with `torchrun`. For contact-specific Stage 4 training, the released collector would need to record alternatives proposed by the new planner on training layouts. The 900 benchmark records contain evaluation metrics. [Training instructions and artifact downloads](../../assignment/training/README.md)
 
 To reproduce the assignment's predictor training on the new host, run from the activated project environment. Choose a fresh output directory for each run.
@@ -58,3 +60,5 @@ CUDA_VISIBLE_DEVICES=0 python -m assignment.training.training.finetune_onpolicy 
 ## Option search
 
 The optional `--kind contact-mcts` uses a shallow tree to select the next box before the frozen contact planner executes the grasp. On 900 episodes, it averaged 3.162 peak and 2.752 final boxes at 1.32× the baseline’s mean agent time. [Paired comparison and evaluator JSONs](evaluation/README.md)
+
+The follow-up study ran 448 additional CUDA episodes with the same frozen models. The box-order bonus and faster empty-hand travel both fell short of a repeatable peak improvement. A second tree for carry speed and earlier visual inspection also fell short in screening. Use the original MCTS configuration for the reported benchmark. [MCTS refinements and episode scores](evaluation/mcts-refinements/README.md)
