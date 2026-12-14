@@ -1,0 +1,18 @@
+\begin{minipage}{\textwidth}
+\centering
+\captionsetup{hypcap=false}
+\newcommand{\snap}[2]{\begin{minipage}[b]{.242\linewidth}
+\centering\includegraphics[width=\linewidth,trim={0 112bp 0 12bp},clip]{figures/at-#1.png}\\[-1pt]
+{\sffamily\footnotesize \textbf{#2}\hspace{0.6em}\textcolor{slate}{$t=#1$}}
+\end{minipage}}
+\snap{0}{Start}\hfill
+\snap{180}{Lift}\hfill
+\snap{240}{Carry}\hfill
+\snap{355}{Release}
+\captionof{figure}{\textbf{One decision, many possible motions.}
+The hand must add the purple box to an existing tower. From this training state the nominal grasp misses.
+EMPSO finds a motion that keeps all three supports and adds the fourth box in 355 controls.
+The four frames show one physical replay used to study the teacher. At evaluation the agent receives only camera images and visual goals.}
+\label{fig:teaser}
+\end{minipage}
+\medskip

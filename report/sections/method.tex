@@ -1,0 +1,87 @@
+\section{Two searches for one stack}
+\label{sec:method}
+An episode starts with four boxes on a table. The agent must stack them in the marked region within 1,795 controls. It observes front and side views at $128\times128$ pixels, the initial views, and a sequence of supplied visual subgoals. Every five controls it predicts a new action block. Each control specifies three wrist increments and 22 finger increments.
+
+We separate two decisions (\cref{fig:pipeline}). \emph{How should the hand move a particular box?} We can answer this question offline by comparing motions all the way through release. \emph{Which box should the hand move next?} This depends on the current scene. We answer it online using the frozen visual predictor and a learned check on the order of the remaining boxes.
+
+\subsection{Searching over complete motions}
+\label{sec:teacher}
+We run an initial MCTS agent with the supplied diffusion weights on 24 training layouts. At each decision we save the command prefix and the state of the visual controller. Replaying the prefix restores the physical configuration. We fix the selected box and the set of boxes already in the tower. We skip attempts with fewer than 220 controls left or with the selected box already in the tower. Sixteen layouts supply 65 eligible starts for training. We reserve the other eight layouts for analysis.
+
+\paragraph{Parameterizing motion.}
+Optimizing 25 actuator commands at every step would require thousands of variables. We instead vary ten parameters $x\in[-1,1]^{10}$ of a scripted reach, grasp, lift, transport, lower, release and inspection sequence. Three adjust the grasp center by up to $(6,6,10)$\,mm. Two adjust clearance and release height by up to 43 and 9\,mm. Three scale the speed of empty travel, carrying and descent by $2.2^{x_5}$, $2^{x_6}$ and $1.85^{x_7}$. The last two control the inspection position and lateral feedback while lowering.
+
+\paragraph{Scoring a replay.}
+Each motion runs for at most 620 controls or the time left. During training the teacher observes true box centers and tower membership. Let $R$ indicate that the original tower survived, $T$ that the target joined the tower, and $S$ that both held at three consecutive five-control checks through the end. We score a replay by
+\begin{equation}
+\begin{aligned}
+J(x)={}&10S+2R+T+\min(z,0.16)\\
+       &-2.4\min(d,0.6)-0.002N.
+\end{aligned}
+\label{eq:teacher}
+\end{equation}
+Here $z$ is the maximum target height, $d$ the final horizontal error from the intended support in meters, and $N$ the duration in controls. The first term rewards a stable addition. Duration distinguishes successful motions that leave different amounts of time for the next box.
+
+\input{figures/trajectory}
+\paragraph{EMPSO.}
+We adapt the particle update of Mohapatra et al.~\cite{adaswarm} to maximize \cref{eq:teacher}. We evaluate the nominal motion $x=0$ and six uniform particles. Each particle keeps the better of its first motion and the nominal motion as its personal best $p$. Let $g$ denote the best motion in the swarm. We perform three further updates given by
+\begin{align}
+m_t &= \tfrac12 m_{t-1}+\tfrac12(x_t-x_{t-1}),\\
+u_t &= 1.5r_1\odot(p-x_t)+1.5r_2\odot(g-x_t),\\
+x_{t+1} &= \clip_{[-1,1]}(x_t+m_t+u_t).
+\end{align}
+Momentum and initial displacement start at zero. The coordinates of $r_1,r_2$ are independent uniform draws on $[0,1]$. We update the best positions only on strict improvements. Each search has 25 requests, including the nominal motion. Uniform search shares the initial particles and draws 18 new ones. Inertia PSO uses half the last displacement for $m_t$. \Cref{fig:trajectory} shows why duration matters even when two teachers succeed.
+
+\subsection{Learning from the search}
+\label{sec:student}
+EMPSO and uniform search succeed at the same 57 of 65 training starts. For each start we keep the highest scoring successful motion and its command sequence. We use these examples for two prediction tasks.
+
+\paragraph{Predicting the motion.}
+We fit a linear map from 11 visual and controller features to the ten motion parameters. The features describe the box dimensions and color, tower height, horizontal displacements from hand to source and source to support, attempt number and progress. We standardize the features, center the targets and use ridge regression with penalty $0.75$ times the number of examples. We add back the mean motion and clip to the original bounds at inference.
+
+We also use unsuccessful trials. On the first three placements, four ridge regressions trained on overlapping folds predict changes in success, retention and duration. We compare 81 local variants of the predicted motion and accept a change if its mean predicted gain minus one standard deviation reaches 0.025. For the first attempt at the fourth placement, we fit 24 bootstrap regressions to 60 eligible starts from 64 additional training layouts. These compare 57 variants in grasp height, carry speed, descent speed and release height, using a threshold of 0.10. The \source{assignment/training/training/fit_decisions.py}{fitting code} specifies features, sampling and weights.
+
+\paragraph{Adapting the diffusion policy.}
+We render the successful trajectories and sample windows of 80 controls at stride 25. The EMPSO and uniform teachers yield 588 and 665 overlapping windows, respectively. Each window contains 16 standardized action blocks $a_i\in\mathbb R^{125}$. We sample independent $t_i\sim U[0,1]$ and Gaussian noise $\epsilon_i$ for each block~\cite{chen}. For $x_i=(1-t_i)a_i+t_i\epsilon_i$, the velocity loss is
+\begin{equation}
+\mathcal L = \E\left[\frac{1}{16}\sum_{i=1}^{16}
+ \norm{v_\theta(x,t,z,g)_i-(\epsilon_i-a_i)}_2^2\right]\!/125,
+\label{eq:loss}
+\end{equation}
+where $z$ and $g$ now denote standardized visual embeddings of the current observation and active subgoal. The encoder remains frozen. We initialize a $192$-to-$512$ projection of $g-z$ to zero and add rank-eight updates to the joint query, key and value matrices of the final two attention blocks~\cite{lora}. The resulting 131,072 trainable parameters initially reproduce the supplied policy. AdamW minimizes \cref{eq:loss} for 200 updates, with batch size 32, learning rate $10^{-4}$, gradient norm limit 1 and seed 63245. We merge the two updates into the policy weights before evaluation.
+
+\input{tables/validation}
+\subsection{Planning the next box}
+\label{sec:tree}
+\paragraph{Visual guide.}
+At reset a ridge model estimates each box's dimensions and center from two $25\times25$ patches of soft color masks. We fit it to 4,096 labeled simulated resets and select the representation and penalty on 512 more. We use known camera geometry, reset slots, inventory, the initial wrist offset, joint limits, grasp templates and the goal region. The controller integrates its own commands to track wrist and finger targets. It prefers a wide, short base, then the shortest remaining box, breaking height ties by smaller width. This gives the default choice $b_0$.
+
+\paragraph{Expanding the tree.}
+For $n\geq2$ available boxes we create one root action per box. The diffusion policy completes an eight-block approach with six blocks guided by the controller. From the predicted state it samples two types of eight-block continuation. One continues the approach, the other offsets the wrist by 3\,mm and scales the speed by 0.85. Both guide four blocks. Guided blocks use a noise level of 0.04, free blocks start at unit noise. We integrate the velocity field for ten Euler steps. The frozen world model predicts 16 visual embeddings per path, or 80 controls.
+
+\paragraph{Evaluating a path.}
+The agent advances to the next visual subgoal once the squared distance to the current one falls below $0.75D$, with $D$ the squared distance between this and the preceding subgoal. The first gap uses the initial observation. We floor $D$ at $10^{-6}$ when computing returns. For a predicted sequence $\hat z_{1:16}$, our return is
+\begin{equation}
+\begin{aligned}
+Q={}&B+0.20(V-L)-0.01\norm{\hat z_{16}-g}_2^2/D\\
+    &+0.45\max_{4\leq i\leq16} s_{i,2}s_{i,3}.
+\end{aligned}
+\label{eq:value}
+\end{equation}
+Here embeddings use the original world model scale. Three fixed networks read out a branch value $B$ from forecast blocks 4, 8, 12 and 16 and the current, initial and goal embeddings, an expected count $c$, a four-box probability $p_4$ and a release probability $r$, and four stage scores $s$. Let $w=(.15,.25,.25,.25)$. We average $c+.25(1-p_4)w^\top s+p_4r$ over the last two blocks to get $V$. We penalize predicted loss by $L=\max(0,c_{\rm now}-\bar c-.25)$ using the same two blocks.
+
+We visit all $2n$ leaves once, then allocate $2n$ more visits by maximizing the upper confidence bound~\cite{uct}
+\begin{equation}
+\bar Q_j+0.35\sqrt{\log N/N_j}
+\end{equation}
+at each level. $N$ and $N_j$ count parent and child visits. A box's value is the mean across its sampled continuations. Unrestricted search switches from $b_0$ if the best box improves on its mean by at least 0.20.
+
+\paragraph{Can the rest of the tower still be built?}
+An approach forecast cannot see what the next box will rest on several hundred controls later. We learn a separate linear score $F$ for a complete order. On 64 training layouts we replay all 24 orders using direct commands. We weight the unperturbed stable count by $1/2$ and four counts with persistent position errors of $\pm3$\,mm in $x$ or $\pm6$\,mm in $y$ by $1/8$ each. We fit ridge regression on 43 features of box geometry, color and adjacent pairs, centered within layout.
+
+At the opening we append each candidate to the placed prefix and fill the remaining positions in guide order. We retain candidates with $F$ at least as high as the default completion and apply the same 0.20 margin to the highest tree value among them. A missing inventory disables this veto. Later trees still run for matched comparisons, but the guide chooses the box. We call this rule \emph{screened MCTS}.
+
+\subsection{Executing the motion}
+The selected box and motion parameters determine a reference action sequence. Every five controls we sample eight free sequences and eight with two guided blocks at speed multipliers from 0.82 to 1.18. We execute only the first block of the sample minimizing $0.65e_{\rm wrist}+0.35e_{\rm hand}$, where $e$ is mean absolute deviation from the unit-speed reference. This is also the execution rule when we turn off world-model ranking.
+
+The guide uses RGB feedback to retry missed grasps and locate displaced boxes. It can reconsider a rejected third placement when the count and release head sees at least three boxes with probability 0.55 or higher and release with probability 0.65 or higher. This recovery also requires three consistent estimates of the top center and no match on the table. If a fourth attempt starts after control 1,395 we set the three speed parameters to their upper bounds. The final version also checks a newly estimated support center before using it to aim the next motion. We study this check separately in \cref{sec:support}.

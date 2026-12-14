@@ -49,3 +49,29 @@ The [agent factory](../../assignment/training/planning/geometry_order.py) resolv
 The three [fixed scoring networks](../../assignment/training/planning/contact_score.py) for count and release, manipulation stages and branch value were trained offline using simulator-derived labels in earlier work on this project. Their weights are unchanged from commit `9e25c9e`. Their original scene lists and fitting scripts are unavailable in this checkout. The new fits used the training split. Public validation informed model selection and error analysis. Treat the 900 episodes as public development results.
 
 The [reference evaluator](evaluation/stage5-9540172.txt) records the course source. The working evaluator adds agent types, connects them to the existing reset interface, and writes extra metadata and final counts. Scene selection, policy seeds, horizon, target, timing and the mean peak metric retain the course definitions. The [original report files](../../results/validation-json.zip) are separate from the model assets.
+
+## Reproducing the training checks
+
+Run these commands from the repository root. The first reads the original search records and the supporting measurements. The second uses the released and restored policies for a fresh CPU measurement on the saved initial windows of 24 successful training attempts outside the fit.
+
+~~~bash
+python scripts/training_results.py
+python scripts/benchmark_training.py --restore-only
+python scripts/training_results.py --denoising
+~~~
+
+[The measurement file](../../training_records/diagnostics.json.gz) stores the early predictor decisions, stereo check summary and paired outcomes for the other development studies. Each episode entry gives peak count, final count, sustained success and first time reaching four, with a null time for a miss. The early comparison records success and duration. The ordering check includes the [exploratory controls](evaluation/order-controls-protocol.json). Its guide, unrestricted tree, screened tree and two opening controls share the same 96 layouts. In the support study only episodes with possible interventions and 24 additional checks needed paired replay. The remaining unchanged entries reuse the original outcomes. These records are separate from the official evaluator reports.
+
+[The fresh replication protocol](evaluation/final-replication-protocol.json) specifies a separate CPU experiment on 300 training layouts using sampler 2. The replication code fixes the support rule chosen in the earlier studies. It uses the four matching motion and ranking configurations, including the same support check with each. It can be rerun with Mesa's software EGL implementation as follows.
+
+~~~bash
+export CUDA_VISIBLE_DEVICES='' PYTORCH_NVML_BASED_CUDA_CHECK=1
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=1 MUJOCO_GL=egl
+export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+python -m assignment.training.planning.goals --split train --start-seed 7834000 --scenes 300 \
+  --every 80 --stages 4 --horizon 1795 --resolution 128 --workers 4 --out outputs/final-replication-v1/goals
+python -m assignment.training.training.final_replication --workers 4
+~~~
+
+The auxiliary studies listed above use the training split. Public validation results informed design and configuration choices. The agent has no access to the evaluator reports or training records during an episode.

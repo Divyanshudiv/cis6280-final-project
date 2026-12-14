@@ -1,0 +1,57 @@
+\section{Experiments}
+\label{sec:experiments}
+\paragraph{Protocol.}
+We follow Stage 5 of the CIS 6280 Training track. For each of the 300 public validation layouts we run sampler seeds 0, 2 and 3. For layout $\ell$, seed $s$ and control $t$, let $c_{\ell st}$ denote the number of boxes in the goal stack. The official score is
+\begin{equation}
+M=\frac{1}{900}\sum_{\ell=1}^{300}\sum_{s\in\{0,2,3\}}\max_t c_{\ell st}.
+\end{equation}
+We preserve the course scenes, goals, four targets, horizon and metric. Our changes connect the agents to the evaluator, pass RGB goals at reset and record additional diagnostics including the final count. All measured validation rows use one NVIDIA H100 PCIe, four workers and CUDA graphs. We divide mean \texttt{agent\_s} by that of the 16-candidate goal planner on the same device. The published references are 1.27 and 1.41. We measure 1.3489 for the goal planner in our timing run.
+
+\paragraph{Overall result.}
+Our screened EMPSO agent with the support check achieves $3592/900=3.9911$ boxes (\cref{tab:validation}). It averages 36.38 agent seconds, compared with 40.57 for the goal planner, a ratio of $0.897$ against the course limit of $3$. In eight episodes the stack peaks at three. In a further 22 it reaches four but fails to maintain a released tower. The mean final count is 3.9267.
+
+We pair methods by layout and policy seed. For each contrast we resample 300 layouts with replacement 20,000 times and keep each triplet of seeds together. We report the 2.5th and 97.5th percentiles. Public validation informed development and model selection. These intervals describe variation across layouts without correcting for that selection or the number of comparisons.
+
+\subsection{A. When does world-model ranking help?}
+We compare three ways of choosing a box. The guide skips all future-state forecasts. Unrestricted MCTS may change any choice. Screened MCTS may change the opening after checking the complete order. All three use the same visual encoder, subgoals, count and release check for recovery, and rule for selecting the nearest diffusion block. We first disable the support correction for the full comparison of three ordering rules and three policy settings.
+
+With the EMPSO student, unrestricted search achieves 3.9544 peak boxes and 791 sustained successes. Screening raises these to 3.9678 and 859. The change in peak is small, $+0.0133$ with a 95\% interval of $[-0.0178,0.0422]$. The improvement in \emph{final} count is clearer, $+0.1878$ $[0.1167,0.2600]$. Short approach forecasts can favor a choice that makes the tower harder to finish.
+
+Does the screened tree improve on the guide alone? Before the support correction it wins on three episodes, ties on 895 and loses on two. This gives a mean change of $+0.0011$ $[-0.0044,0.0078]$. With the uniform teacher the same comparison gives $+0.0800$ $[0.0433,0.1189]$. The stronger motion generator leaves little room for the planner to improve peak count.
+
+\IfFileExists{sections/ranking.tex}{\input{sections/ranking}}{}
+
+\paragraph{Which part of the screen matters?}
+On 96 training layouts we allow either the tree alone, the complete-order score alone or the screened tree to choose the first box. The guide takes over thereafter. All three reach four boxes in every episode. They sustain the stack in 87, 94 and 96 episodes, respectively. Letting the screened tree intervene at every decision gives 95. We designed some of these controls after inspecting this group, so we treat the differences as exploratory.
+
+\input{tables/training}
+\subsection{B. What did the agent learn from EMPSO?}
+\paragraph{Teacher quality.}
+The three searches succeed on the same 24 of 29 reserved starts (\cref{tab:teacher}). EMPSO is faster than uniform search on 19, slower on four, and tied on one. It saves 25.8 controls on average. The advantage over inertia PSO is only 2.7 controls. We therefore have evidence for searching over motions, with little evidence for a special benefit of the momentum average. We match the number of requests. Caching leaves 691 distinct trials for each swarm and 725 for uniform search.
+
+\paragraph{Denoising.}
+On the first window of each successful reserved EMPSO trajectory the adapted policy reduces mean squared velocity error from 0.2803 to 0.2171. Removing either update at inference increases the error. However, replacing each goal with one from another layout at the same stage gives 0.2158. The projection also sees the current state through $g-z$. This comparison leaves open how much the policy uses the specific goal image.
+
+\input{figures/completion}
+\paragraph{Changing the teacher.}
+Under unrestricted MCTS, replacing the uniform teacher with EMPSO changes the motion profile, both outcome predictors and the diffusion policy together. The gain is $+0.0478$ peak boxes $[0.0189,0.0778]$ and 121 additional sustained successes. Of 900 episodes, 75 improve in peak and 34 get worse. With screening, the improvement is $+0.0222$ $[-0.0133,0.0567]$ and 80 additional sustained successes.
+
+\paragraph{Changing only the diffusion weights.}
+We keep the three EMPSO motion models fixed and restore the supplied denoiser. Under unrestricted MCTS, tuning the denoiser adds $0.0200$ peak boxes $[0.0011,0.0389]$. After screening, the change is $-0.0011$ $[-0.0122,0.0089]$ with 20 more sustained successes. The full-system peak score alone would have hidden this difference.
+
+\Cref{fig:completion} shows the time of first reaching four. Under unrestricted MCTS, EMPSO saves 168.55 controls relative to uniform search on the 785 episodes where both reach four. Tuning the denoiser alone saves 0.25 controls on 822 shared completions. Most of the timing gain therefore lies in the learned motion components. Conditioning on shared completions excludes failures, which remain in the curves.
+
+\paragraph{Other stages.}
+We reused the 29 starts outside the teacher fit to develop the early outcome predictor. Adding it preserves 23 stable additions and reduces mean duration across attempts from 314.7 to 305.0 controls. On a separate 96-layout training check, the fourth-motion predictor alone reduces sustained completions from 72 to 71. The predictor together with recovery reaches 74. The individual contribution of the fourth-motion predictor remains uncertain.
+
+On 512 separate training resets, the fitted stereo estimator reduces mean horizontal center error from 2.27 to 0.26\,mm. It recovers the entire inventory on 512 layouts compared with 344 for geometric fitting. On 96 training layouts the unrestricted planner sustains 82 towers with the color-based estimator, 83 with stereo calibration and 87 when it also retains the reset position as an anchor. These checks concern separate components and cannot be added to the official score.
+
+\input{figures/inspection}
+\subsection{What went wrong after a successful placement?}
+\label{sec:support}
+The example in \cref{fig:inspection} revealed a failure of feedback. After withdrawing the hand, the guide confirms a placement if the fitted center is within 45\,mm horizontally and 35\,mm vertically of the predicted center. It also accepts at least five matching pixels in a $5\times5$ patch over the expected top face in either camera. The color test correctly accepts the purple box. The original controller then uses a center estimate that failed the geometric check. The next motion aims beside the tower.
+
+We keep the same placement decision. Above the base, if the center fails the geometric check, we retain the previous target. This rule uses the same tolerances across all colors and scenes. On 512 training layouts it changes four episodes and raises sustained completions from 486 to 490. We replay each possible intervention and 24 additional unaffected layouts, counting unchanged episodes in both totals.
+
+On public validation the rule raises screened MCTS from 3.9678 to 3.9911. All 21 extra peak boxes come from 11 episodes on four layouts. This concentration explains why a seemingly small visual change matters near the score ceiling. Its benefit on new layouts depends on how often this failure occurs.
+\IfFileExists{sections/replication.tex}{\input{sections/replication}}{}

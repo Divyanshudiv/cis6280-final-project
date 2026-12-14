@@ -1,0 +1,11 @@
+{
+  "question": "Is the effect of screening MCTS choices explained by restricting the tree to its first decision or by the fitted order score alone?",
+  "history": "This secondary diagnostic was specified after observing some of the 96 ordering episodes, including the result for the perturbed fit at every decision and a partial opening run. The latter had no peak misses in its first 58 completed cases. These controls cannot qualify for Stage 5 or change any training or replication choice.",
+  "inputs": "Use all 96 layouts and the same goal archive as the ordering screen, CPU inference with software rendering and policy seed 0. Use the same calibrated reset, EMPSO students and fourth-attempt recovery. Compute all tree forecasts and fitted scores for auditing and matching random draws, even when they have no effect on the choice. There is no compute comparison here.",
+  "rules": {
+    "tree_first": "Use the original unscreened tree, including its 0.20 minimum advantage, at the first decision only. Thereafter use the guide.",
+    "fit_first": "At the first decision select the option with the largest perturbed-fit value of the completed order, ignoring the tree means. Break exact ties in candidate order and keep the guide unless the fitted gain exceeds 1e-9. Thereafter use the guide.",
+    "fit_all": "Use the same fitted-score decision as fit_first at every choice. Incomplete inventories always keep the guide for both fit rules."
+  },
+  "checks": "Reconstruct every choice from stored means and fitted coefficients. Verify numerical and visual inputs against the corresponding screened tree through the first disagreement. Require identical untimed outcomes whenever the decisions never diverge. Compare switched layout counts and mean peak, final and strict outcomes, pairing by layout with 20000 bootstrap draws and seed 6280. Compare the screened opening with tree_first and fit_first, and the screened tree at every decision with fit_all. Treat all contrasts as exploratory."
+}

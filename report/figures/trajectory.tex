@@ -1,0 +1,22 @@
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[x=.017cm,y=.069cm,font=\sffamily\scriptsize]
+\foreach \y in {0,10,20,30}{
+  \draw[gridline,thin] (0,\y) -- (410,\y);
+  \node[anchor=east,text=slate] at (0,\y) {\y};}
+\foreach \x in {0,100,200,300,400}{
+  \node[anchor=north,text=slate] at (\x,-.5) {\x};}
+\node[text=slate,anchor=south west,inner sep=0pt] at (0,33) {Box height (cm)};
+\node[text=slate,anchor=north] at (205,-5.2) {Controls since the decision};
+\draw[slate,densely dotted,line width=1.2pt] plot file {figures/identity.dat};
+\draw[copper,dashed,line width=1pt] plot file {figures/random.dat};
+\draw[teal,line width=1.05pt] plot file {figures/empso.dat};
+\fill[teal] (355,25.23) circle[radius=1.65pt];
+\fill[copper] (405,25.23) circle[radius=1.65pt];
+\node[slate,anchor=west] at (291,4) {Nominal};
+\node[teal,anchor=east] at (155,25.6) {\textbf{EMPSO}};
+\node[copper,anchor=west] at (259,17) {Uniform};
+\end{tikzpicture}
+\caption{\textbf{Three motions from the same state.} The nominal attempt ends on the table. Uniform search and EMPSO both add the box. EMPSO finishes 50 controls earlier on this particular training example. Heights come from offline replay.}
+\label{fig:trajectory}
+\end{figure}

@@ -1,0 +1,33 @@
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,x=1cm,y=1cm,
+  block/.style={draw=#1!53,fill=#1!5,align=center,rounded corners=2pt,
+                minimum height=1.17cm,minimum width=3.63cm,inner sep=4pt},
+  patharr/.style={-{Stealth[length=4.2pt,width=4pt]},line width=.7pt,draw=slate},
+  heading/.style={anchor=west,inner sep=0pt,font=\sffamily\small\bfseries}]
+\node[heading,text=teal] at (0,2.23) {Training};
+\node[anchor=west,inner sep=0pt,text=slate] at (1.53,2.23) {Physical replay with simulator labels};
+\node[block=teal] (root) at (1.84,1.39) {\textbf{Restore a decision}\\Replay actions from MCTS\\Fix the initial tower};
+\node[block=teal] (swarm) at (6.10,1.39) {\textbf{Search with EMPSO}\\6 particles, 4 populations\\+ nominal motion};
+\node[block=teal] (label) at (10.36,1.39) {\textbf{Keep stable motions}\\57 successful attempts\\588 action windows};
+\node[block=teal] (learn) at (14.62,1.39) {\textbf{Distill the teacher}\\Fit the motion profile\\Adapt the diffusion policy};
+\draw[patharr] (root)--(swarm);
+\draw[patharr] (swarm)--(label);
+\draw[patharr] (label)--(learn);
+\node[heading,text=navy] at (0,.36) {Evaluation};
+\node[anchor=west,inner sep=0pt,text=slate] at (1.88,.36) {Two RGB views, visual subgoals and the agent's previous commands};
+\node[block=navy] (rgb) at (1.84,-.49) {\textbf{Estimate the scene}\\Locate visible boxes\\Propose a default order};
+\node[block=navy] (tree) at (6.10,-.49) {\textbf{Rank boxes with MCTS}\\2 approaches per box\\$4n$ forecasts for $n$ boxes};
+\node[block=navy] (gate) at (10.36,-.49) {\textbf{Check the opening}\\Compare complete orders\\Keep the guide thereafter};
+\node[block=navy] (act) at (14.62,-.49) {\textbf{Choose a motion}\\16 diffusion samples\\Execute 5 controls};
+\draw[patharr] (rgb)--(tree);
+\draw[patharr] (tree)--(gate);
+\draw[patharr] (gate)--(act);
+\draw[patharr,draw=teal] (learn.south) -- (act.north);
+\draw[patharr] (act.south) -- ++(0,-.36) -| (rgb.south);
+\node[fill=white,inner sep=2.2pt,text=slate] at (8.2,-1.435) {Observe again \textperiodcentered\ search only at box decisions};
+\end{tikzpicture}
+\caption{\textbf{Two searches at different time scales.}
+EMPSO evaluates how a complete motion ends. MCTS uses the adapted policy to complete short approaches and the frozen world model to forecast their effects. Once the box has been chosen, the agent follows the sampled actions closest to its visual guide.}
+\label{fig:pipeline}
+\end{figure*}

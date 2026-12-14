@@ -1,0 +1,23 @@
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[x=.0094cm,y=.00334cm,font=\sffamily\scriptsize]
+\foreach \y in {0,225,450,675,900}{
+  \draw[gridline,thin] (0,\y)--(695,\y);
+  \node[anchor=east,text=slate] at (0,\y) {\y};}
+\foreach \x in {1100,1250,1400,1550,1700}{
+  \node[anchor=north,text=slate] at (\x-1100,-10) {\x};}
+\node[anchor=north,text=slate] at (347,-122) {Controls since reset};
+\node[anchor=south west,text=slate,inner sep=0pt] at (0,958) {Episodes reaching four boxes};
+\begin{scope}[shift={(-1100,0)}]
+\draw[teal,line width=1.2pt] plot file {figures/options_anchor.dat};
+\draw[navy,densely dashed,line width=.8pt] plot file {figures/released_options_anchor.dat};
+\draw[copper,line width=1pt] plot file {figures/uniform_options_anchor.dat};
+\end{scope}
+\foreach \y/\c/\dash/\lab in {580/teal/solid/EMPSO,447/navy/densely dashed/Released policy,314/copper/solid/Uniform}{
+  \draw[\c,\dash,line width=.95pt] (427,\y)--(465,\y);
+  \node[anchor=west,text=\c] at (467,\y) {\lab};}
+\end{tikzpicture}
+\caption{\textbf{When does the fourth box land?}
+Each curve counts first arrivals out of all 900 episodes under unrestricted MCTS. The released policy uses the same EMPSO motion predictors. Its curve almost coincides with the tuned policy. Changing the full teacher shifts the curve by roughly 170 controls.}
+\label{fig:completion}
+\end{figure}

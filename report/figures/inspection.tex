@@ -1,0 +1,26 @@
+\begin{figure}[t]
+\centering
+\begin{minipage}[c]{0.51\linewidth}
+\centering
+\includegraphics[width=\linewidth]{figures/inspection.png}\\[-2pt]
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}cc@{}}
+\scriptsize Front, 22 votes & \scriptsize Side, 0 votes
+\end{tabular*}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.468\linewidth}
+\centering
+\begin{tikzpicture}[x=.028cm,y=.028cm,font=\sffamily\scriptsize]
+\draw[slate,densely dashed] (0,0) circle[radius=45];
+\draw[slate,thin] (0,0)--(34.79,-59.30);
+\draw[navy,line width=1pt] (-3,0)--(3,0) (0,-3)--(0,3);
+\node[anchor=east,inner sep=2pt,navy] at (-3,-1.5) {Prior};
+\fill[teal] (10.53,9.71) circle[radius=1.8pt];
+\node[teal,anchor=south] at (10.53,12) {Actual};
+\fill[copper] (34.79,-59.30) circle[radius=1.8pt];
+\node[anchor=east,copper] at (32,-59.3) {RGB fit};
+\node[anchor=south,slate] at (0,46) {45\,mm limit};
+\end{tikzpicture}
+\end{minipage}
+\caption{\textbf{Seeing the box does not localize it.} Both placed boxes are purple. The front view confirms placement, but the estimated center shifts 68.8\,mm. The right panel shows the horizontal positions in a training replay. Only offline analysis uses the physical center.}
+\label{fig:inspection}
+\end{figure}

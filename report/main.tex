@@ -1,0 +1,48 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[pagenumbers]{cvpr}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb,booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{iftex}
+\ifPDFTeX\usepackage{microtype}\fi
+\definecolor{navy}{HTML}{173959}
+\definecolor{teal}{HTML}{01776A}
+\definecolor{copper}{HTML}{AE4B14}
+\definecolor{gridline}{HTML}{D4DEE2}
+\definecolor{slate}{HTML}{576A78}
+\usepackage[colorlinks=true,allcolors=navy,breaklinks=true]{hyperref}
+\usepackage[capitalize,noabbrev]{cleveref}
+\hypersetup{pdftitle={Learning Pick-and-Place Motions with EMPSO and Planning Box Order with MCTS},
+  pdfsubject={CIS 6280 Training Track},pdfkeywords={EMPSO, diffusion policy, MCTS, world model, stacking}}
+\def\paperID{6280}
+\def\confName{CVPR}
+\def\confYear{2026}
+\newcommand{\projectURL}{https://github.com/Divyanshudiv/cis6280-final-project}
+\newcommand{\codeURL}{\projectURL/tree/submission}
+\newcommand{\source}[2]{\href{\projectURL/blob/submission/#1}{#2}}
+\newcommand{\smallnote}[1]{{\par\smallskip\raggedright\footnotesize #1\par}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\DeclareMathOperator{\clip}{clip}
+\title{Learning Pick-and-Place Motions with EMPSO\\and Planning Box Order with MCTS}
+% Edit the byline here before submitting the final course PDF.
+\author{CIS 6280 \quad $\cdot$ \quad Training Track\\
+  {\small\href{\codeURL}{github.com/Divyanshudiv/cis6280-final-project/tree/submission}}}
+
+\begin{document}
+\twocolumn[{%
+\renewcommand\twocolumn[1][]{#1}%
+\maketitle
+\input{figures/teaser}
+}]
+\input{sections/intro}
+\input{sections/method}
+\input{sections/experiments}
+\input{sections/discussion}
+{\small
+\bibliographystyle{ieeenat_fullname}
+\bibliography{references}
+}
+\end{document}

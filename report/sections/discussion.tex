@@ -1,0 +1,19 @@
+\section{Discussion}
+A short forecast and a complete physical replay answer different questions. The physical teacher finds motions that leave time for later attempts. The world model can evaluate the beginning of an approach online. In our experiments MCTS works best when we limit how often it can overturn the visual guide. With a strong guide the improvement over skipping forecasts is small. A useful next experiment would compare forecasts that extend through release under the same wall-time budget.
+
+\paragraph{Scope and data.}
+The system relies on fixed camera geometry, a known box inventory, scripted contact and recovery, and the supplied RGB goal sequence. Changes to the hand, camera placement or inventory would require new calibration. Physical state, target membership, replay and simulator labels enter offline training and analysis. During evaluation the agent uses visual inputs, fixed parameters and its own command history. The sampler seed initializes random draws. No physics replay or simulator state enters the agent at evaluation.
+
+Our new motion, fourth-placement, stereo and order fits draw from disjoint pools of 16, 64, 4,096 and 64 training layouts. We found no shared scene identifiers or identical box arrangements with public validation in the recorded training studies. Three fixed visual heads for count and release, manipulation stages and branch value were trained earlier in this project with simulator labels. Their weights match commit \texttt{9e25c9e}. The original training lists and fitting scripts for those heads were unavailable, so we cannot independently verify their split. Public results informed the design of the early predictor, recovery and other comparisons.
+
+\paragraph{Reproducing the results.}
+The \href{\codeURL}{submission branch} contains the model updates, \source{results/stage5-commands.txt}{exact Stage 5 commands for each row}, and \source{results/validation-json.zip}{original evaluator reports}. Run the following from the checkout after the \source{README.md}{setup and restoration steps}.
+\begin{flushleft}
+\footnotesize\ttfamily
+python scripts/validation\_results.py --paired\\
+python scripts/training\_results.py --denoising
+\end{flushleft}
+The first command computes the measured rows of \cref{tab:validation}, paired intervals and first arrivals. The second computes \cref{tab:teacher} and summarizes the training checks. Evaluator metadata identifies the research checkout at \texttt{f6883a6} with local changes. The submission branch packages those changes and the trained model updates.
+
+\paragraph{AI use.}
+We used OpenAI Codex to develop and implement experiments, run training and evaluation, analyze failures, check the saved results, and draft the text, figures and LaTeX. The illustrated scenes come from recorded training replays.

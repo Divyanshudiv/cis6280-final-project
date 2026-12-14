@@ -1,0 +1,25 @@
+\begin{table}[t]
+\caption{\textbf{What transfers from the teacher?} Top, physical replay from 29 eligible training starts outside the fit. Controls are averaged over successful attempts. Bottom, mean squared velocity error on the same 24 successful EMPSO starts with 32 shared noise draws. The two partial policies remove components after training.}
+\centering
+\label{tab:teacher}
+\small
+\setlength{\tabcolsep}{3.7pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Teacher & Requests & Stable & Controls \\
+\midrule
+Nominal motion & 1 & 21/29 & 450.00\\
+Uniform search & 25 & 24/29 & 352.29\\
+Inertia PSO & 25 & 24/29 & 329.17\\
+EMPSO & 25 & 24/29 & 326.46\\
+\midrule
+Diffusion & Goal map & Rank 8 & Error\\
+\midrule
+Released & -- & -- & .2803\\
+Projection only & Yes & -- & .2335\\
+Attention only & -- & Yes & .2616\\
+Adapted & Yes & Yes & .2171\\
+Swapped goals & Yes & Yes & .2158\\
+\bottomrule
+\end{tabular*}
+\end{table}
