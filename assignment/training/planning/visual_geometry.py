@@ -92,11 +92,14 @@ class BoxPerception:
         n = self.camera.resolution
         return [color_masks(frame[:, i * n : (i + 1) * n]) for i in range(2)]
 
+    def initial_components(self, mask, view):
+        return components(mask)
+
     def initialize(self, frame):
         masks = self.masks(frame)
         candidates = []
         for color in COLORS:
-            parts = [components(m[color]) for m in masks]
+            parts = [self.initial_components(m[color], v) for v, m in enumerate(masks)]
             for i, a in enumerate(parts[0]):
                 for j, b in enumerate(parts[1]):
                     observed = np.stack([a["box"], b["box"]])
@@ -188,7 +191,12 @@ class BoxPerception:
             prior = (position - initial) * 15.0
             return np.r_[((predicted_boxes - observed) * weights).ravel(), prior]
 
-        fit = least_squares(residual, initial, bounds=([-0.5, -0.5, 0.005], [0.4, 0.5, 0.65]), max_nfev=18)
+        # A command-integrated wrist pose plus the grasp offset can lie outside
+        # the tracking volume. Constrain the solver start while preserving the
+        # original image windows and position prior in the residual.
+        bounds = ([-0.5, -0.5, 0.005], [0.4, 0.5, 0.65])
+        start = np.clip(initial, *bounds)
+        fit = least_squares(residual, start, bounds=bounds, max_nfev=18)
         error = float(np.sqrt(np.mean(fit.fun[:8] ** 2)))
         return VisualBox(box.color, fit.x, box.size, error, error < 2.0)
 
@@ -232,3 +240,50 @@ class BoxPerception:
         )
         error = float(np.sqrt(2 * fit.cost / len(fit.fun)))
         return VisualBox(box.color, np.r_[fit.x, predicted[2]], box.size, error, error < 2.0)
+
+
+class AdaptiveBoxPerception(BoxPerception):
+    """Retry a failed stereo fit with a narrower color mask and separated silhouettes."""
+
+    strict_purple = False
+    separate_slots = False
+
+    def masks(self, frame):
+        views = super().masks(frame)
+        if self.strict_purple:
+            n = self.camera.resolution
+            for view, masks in enumerate(views):
+                image = frame[:, view * n : (view + 1) * n]
+                # Purple objects have lower green-to-blue ratios than the tabletop.
+                masks["purple"] &= image[..., 1] < 0.48 * image[..., 2]
+        return views
+
+    def initial_components(self, mask, view):
+        if not self.separate_slots:
+            return components(mask)
+        # Two same-color boxes can touch in one projection. Partition pixels
+        # only at reset, when the four possible source slots are known.
+        centers = self.camera.project(np.column_stack((INITIAL_SLOTS, np.full(4, 0.035))), view)
+        y, x = np.nonzero(mask)
+        distances = np.column_stack((x, y))[:, None, :] - centers
+        nearest = np.square(distances).sum(axis=2).argmin(axis=1)
+        parts = []
+        for slot in range(len(centers)):
+            group = np.zeros_like(mask)
+            keep = nearest == slot
+            group[y[keep], x[keep]] = True
+            parts.extend(components(group))
+        return parts
+
+    def initialize(self, frame):
+        self.strict_purple = False
+        self.separate_slots = False
+        boxes = super().initialize(frame)
+        if len(boxes) == 4:
+            return boxes
+        self.strict_purple = True
+        boxes = super().initialize(frame)
+        if len(boxes) == 4:
+            return boxes
+        self.separate_slots = True
+        return super().initialize(frame)

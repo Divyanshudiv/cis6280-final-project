@@ -64,6 +64,7 @@ def make_agent(kind, checkpoint, world_model, config):
     if key not in _worker:
         _worker.clear()
         kwargs = dict(config)
+        graphs = kwargs.pop('graphs', False)
         if world_model:
             kwargs.setdefault('world_model', world_model)
         if kind == 'df':
@@ -79,10 +80,13 @@ def make_agent(kind, checkpoint, world_model, config):
             from assignment.training.planning.constrained_contact_planning import ConstrainedContactAgent
             _worker[key] = ConstrainedContactAgent(checkpoint, 'cuda', **kwargs)
         elif kind == 'contact-mcts':
-            from assignment.training.planning.option_mcts import OptionMCTSAgent
-            _worker[key] = OptionMCTSAgent(checkpoint, 'cuda', **kwargs)
+            from assignment.training.planning.geometry_order import make_contact_mcts
+            _worker[key] = make_contact_mcts(checkpoint, 'cuda', **kwargs)
         else:
             raise ValueError(kind)
+        if graphs:
+            from assignment.training.planning.graph_inference import accelerate
+            accelerate(_worker[key])
     return _worker[key]
 
 

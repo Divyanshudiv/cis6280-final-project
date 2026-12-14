@@ -58,6 +58,4 @@ Results vary noticeably with the policy seed (the no-planning baseline ranges fr
 
 Treat these 300 validation scenes as a development set. Competition details, including the held-out evaluation scenes, submission format, and compute limits, will be announced separately.
 
-## Project planners
-
-The Python evaluator provides `--kind contact` and `--kind contact-mcts`. Both use the frozen policy and world model. They reached 2.871 and 3.162 mean peak boxes, respectively, on the full public benchmark. The `--kind rgb-servo` comparison runs the calibrated visual controller directly from camera images. [Methods and commands](../../docs/contact_planner/README.md) · [RGB comparison](../../docs/contact_planner/evaluation/rgb-servo/README.md)
+See the [Training submission](../../README.md) for EMPSO, MCTS and the Stage 5 results.

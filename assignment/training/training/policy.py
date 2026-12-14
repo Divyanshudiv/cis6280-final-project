@@ -132,6 +132,7 @@ class PolicyConfig:
     depth: int = 8
     heads: int = 8
     mlp: int = 2048
+    goal_conditioned: bool = False
 
 
 class DFPolicy(nn.Module):
@@ -145,6 +146,9 @@ class DFPolicy(nn.Module):
         self.cfg = cfg
         d, c, h = cfg.dim, cfg.context, cfg.horizon
         self.obs_in = nn.Sequential(nn.Linear(cfg.latent_dim, d), nn.GELU(), nn.Linear(d, d))
+        if cfg.goal_conditioned:
+            self.goal_in = nn.Linear(cfg.latent_dim, d, bias=False)
+            nn.init.zeros_(self.goal_in.weight)
         self.act_in = nn.Linear(cfg.action_dim, d)
         self.pos = nn.Parameter(torch.randn(1, c+h, d)*.02)
         self.t_embed = nn.Sequential(nn.Linear(256, d), nn.SiLU(), nn.Linear(d, d))
@@ -159,10 +163,13 @@ class DFPolicy(nn.Module):
         q, k = torch.arange(c+h)[:, None], torch.arange(c+h)[None]
         self.register_buffer('mask', (k < c) | (k <= q), persistent=False)
 
-    def forward(self, z, x, t):
+    def forward(self, z, x, t, goal=None):
         """z: (B, C, latent), x: noisy actions (B, h, action), t: (B, h) noise levels -> velocity (B, h, action)."""
         c, h = z.size(1), x.size(1)
-        tokens = torch.cat([self.obs_in(z), self.act_in(x)], 1)+self.pos[:, :c+h]
+        obs = self.obs_in(z)
+        if goal is not None and self.cfg.goal_conditioned:
+            obs = obs + self.goal_in(goal[:, None] - z)
+        tokens = torch.cat([obs, self.act_in(x)], 1)+self.pos[:, :c+h]
         cond = torch.cat([self.obs_cond.expand(len(z), c, -1), self.t_embed(timestep_embedding(t, 256))], 1)
         mask = self.mask[:c+h, :c+h]
         for block in self.blocks:
@@ -170,16 +177,16 @@ class DFPolicy(nn.Module):
         shift, scale = self.out_ada(cond[:, c:]).chunk(2, -1)
         return self.out(modulate(self.norm(tokens[:, c:]), shift, scale))
 
-    def loss(self, z, actions, mask, generator=None):
+    def loss(self, z, actions, mask, generator=None, *, goal=None):
         """Diffusion-forcing flow-matching loss with independent per-token noise levels."""
         t = torch.rand(actions.shape[:2], device=actions.device, generator=generator)
         eps = torch.randn(actions.shape, device=actions.device, generator=generator)
         x = (1-t[..., None])*actions+t[..., None]*eps
-        err = (self(z, x, t).float()-(eps-actions)).square().mean(-1)
+        err = (self(z, x, t, goal=goal).float()-(eps-actions)).square().mean(-1)
         return (err*mask).sum()/mask.sum().clamp(min=1)
 
     @torch.no_grad()
-    def sample(self, z, steps=None, n_steps=10, lag=0, generator=None):
+    def sample(self, z, steps=None, n_steps=10, lag=0, generator=None, *, goal=None, initial_noise=None):
         """Generate `steps` action blocks by Euler integration from t=1 (noise) to t=0 (data).
 
         lag=0: all tokens share one noise level at each step (full-sequence generation).
@@ -187,14 +194,20 @@ class DFPolicy(nn.Module):
         with t_now == t_next at a given step receive a zero update.
         """
         h = steps or self.cfg.horizon
-        x = torch.randn(len(z), h, self.cfg.action_dim, device=z.device, generator=generator)
+        shape = (len(z), h, self.cfg.action_dim)
+        if initial_noise is None:
+            x = torch.randn(shape, device=z.device, generator=generator)
+        else:
+            if initial_noise.shape != shape or initial_noise.device != z.device:
+                raise ValueError('Initial diffusion noise must match the requested batch, horizon, and device')
+            x = initial_noise.clone()
         offset = torch.arange(h, device=z.device)*lag
         for s in range(n_steps+(h-1)*lag):
             t_now = (1-(s-offset)/n_steps).clamp(0, 1)
             t_next = (1-(s+1-offset)/n_steps).clamp(0, 1)
             if not (t_now > t_next).any():
                 continue
-            v = self(z, x, t_now.expand(len(z), h)).float()
+            v = self(z, x, t_now.expand(len(z), h), goal=goal).float()
             x = x+(t_next-t_now)[None, :, None]*v
         return x
 
@@ -207,6 +220,9 @@ def load_policy(path, device='cpu'):
     ckpt = torch.load(path, map_location=device, weights_only=False)
     model = DFPolicy(PolicyConfig(**ckpt['config'])).to(device)
     model.load_state_dict(ckpt['state_dict'])
+    if 'frozen_fallback' in ckpt:
+        from assignment.training.training.competence_router import FrozenFallbackPolicy
+        model = FrozenFallbackPolicy(model, ckpt['frozen_fallback']).to(device)
     return model.eval(), ckpt['info']
 
 

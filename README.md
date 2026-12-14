@@ -1,46 +1,57 @@
-# World Model Gym
+# Learning pick-and-place motions with EMPSO and Monte Carlo tree search
 
-This repository contains the MuJoCo dexterous manipulation simulator and the **CIS 6280 course assignment on four-box stacking with a latent world model**. A simulated 22-joint Sharpa Wave five-finger hand mounted on a 3-DoF wrist stage must grasp and stack four boxes (two 55 mm and two 85 mm tall) in a goal zone using only two wrist-camera RGB views.
+CIS 6280 · Training track · Four-box stacking
 
-For a new GPU checkout, start with the setup, one-episode check, best planner configuration and proposed first training experiment in the [GPU handoff](CODEX_HANDOFF.md).
+**3.9911 mean peak boxes on public validation.** The agent reached four boxes in 892 of 900 episodes and sustained four in 870. It used 36.38 agent seconds per episode, or 0.897× the measured 16-candidate goal planner on the same H100 PCIe with four workers.
 
-<p align="center">
-  <img src="docs/env_demo.gif" width="480" alt="Four-box stacking in VariedBoxEnv (front and side views)" />
-</p>
+[Official evaluator JSONs](results/validation-json.zip) · [All scores](results/results.csv) · [Paired comparisons](results/paired-effects.csv) · [Exact commands](results/stage5-commands.txt) · [Training and method](docs/contact_planner/README.md)
 
-## Course Assignment
+| Method | Mean peak boxes | Mean final boxes | Agent seconds |
+|---|---:|---:|---:|
+| Course single diffusion sample | 1.27 | — | — |
+| Course 16-candidate goal planner | 1.41 | — | — |
+| Local goal planner for timing | 1.3489 | 1.1067 | 40.57 |
+| EMPSO with unrestricted box search | 3.9544 | 3.7144 | 38.26 |
+| EMPSO with screened opening search | 3.9678 | 3.9022 | 37.07 |
+| EMPSO with screened search and the support correction | **3.9911** | **3.9267** | **36.38** |
 
-Start with **[`assignment/README.md`](assignment/README.md)** for an overview of the task. The assignment offers two tracks:
+The [course references](assignment/planning/README.md#benchmark-to-beat) are published numbers. Every locally measured row averages the same 300 validation layouts with policy samplers 0, 2 and 3. The final planner's three means are 3.9867, 3.9900 and 3.9967. Public validation informed development and configuration selection.
 
-- **[Planning Track (`assignment/planning/`)](assignment/planning/README.md)** — Keep our pretrained latent world model and action-chunk policy frozen, and design a test-time planner that scores candidate action chunks against visual subgoals. You can run and edit the entire baseline in Google Colab through [`assignment/planning/colab.ipynb`](assignment/planning/colab.ipynb) without local setup.
-- **[Training Track (`assignment/training/`)](assignment/training/README.md)** — Build the five-stage pipeline from scratch, covering demonstration collection, world-model pretraining, diffusion-forcing policy training, on-policy predictor finetuning, and parallel closed-loop evaluation. Every stage has a pretrained artifact on Hugging Face so that you can start at whichever stage you want to explore.
+## Inspect the scores on a CPU
 
-## Planning results
-
-The contact planner with Monte Carlo tree search (MCTS) reached **3.162 mean peak boxes** on public validation, using **1.32×** the baseline's mean agent time on matched GPUs. The assignment grades peak stack size and allows up to 3× baseline time.
-
-| Controller | How it chooses actions | Episodes | Mean peak | Mean final |
-|---|---|---:|---:|---:|
-| Assignment goal planner | Frozen diffusion proposals, world-model distance to the next visual subgoal | 900 | 1.398 | 1.154 |
-| RGB geometric visual servo | Two-camera box tracking and calibrated grasp, carry and release commands | 30 | 2.667 | 2.467 |
-| Contact-constrained planner | RGB-guided diffusion proposals scored by the frozen world model | 900 | 2.871 | 2.659 |
-| Contact + MCTS | World-model search over which box to pick next, followed by contact-constrained planning | 900 | **3.162** | **2.752** |
-
-The 900-episode rows cover 300 layouts and three policy seeds. The baseline's published mean peak is 1.41. The RGB controller is a deterministic, model-free comparison measured on 30 layouts. [Full benchmark and evaluator JSONs](docs/contact_planner/evaluation/README.md) · [All four methods on the same 30 layouts](docs/contact_planner/evaluation/rgb-servo/README.md) · [Reproduction commands](docs/contact_planner/README.md)
-
-Follow-up experiments test box ordering, hand speed and early visual inspection while retaining MCTS and both frozen models. The training proposal uses physical outcomes of competing actions to decide whether to improve the value function, predictor or policy. [Planning experiments](docs/contact_planner/evaluation/mcts-refinements/README.md) · [Training-track design](docs/contact_planner/training_track.md)
-
-## Local Installation
-
-If you are running the training track or evaluating planners locally on Linux or macOS, install [uv](https://docs.astral.sh/uv/getting-started/installation/), then create the Python environment and download the Sharpa Wave hand meshes with the setup script:
+With Python 3.13 and NumPy, run the following from the repository root. This reads the original reports from the ZIP. It checks the configuration and episode list, recomputes the course summaries and pairs each comparison by layout and sampler.
 
 ```bash
-bash scripts/setup.sh
+python scripts/validation_results.py --paired
 ```
 
-Setup uses `uv venv` with `python3` (Python 3.10 or newer) to create `.venv`, then installs the pinned dependencies and this project with `uv pip install`. To choose a different interpreter, run `PYTHON_BIN=python3.12 bash scripts/setup.sh`. An existing `.venv` is reused.
+The original JSON field `code` records the working checkout at run time, based on `f6883a6` with local edits. This branch contains the actual inference code and model updates. The evaluator JSONs retain their original contents. The controller never loads the reports.
 
-For headless GPU rendering on Linux servers, set `export MUJOCO_GL=egl` before running data collection or evaluation. Interactive viewer scripts and the full simulator specification are documented in:
+## Run the benchmark
 
-- **[Simulator Guide (`docs/SIMULATOR.md`)](docs/SIMULATOR.md)** — Local installation, interactive macOS and Linux playback, observation and action spaces, and offscreen rendering.
-- **Task and Data Specification ([`docs/SHARPA_BOX_STACKING.md`](docs/SHARPA_BOX_STACKING.md), [`docs/SHARPA_VARIED_BOXES.md`](docs/SHARPA_VARIED_BOXES.md))** — Scene generation, 25-DoF action semantics, support-graph tower scoring, and per-step contact labels.
+The [setup script](scripts/setup.sh) uses uv and fetches the pinned Sharpa assets. The two released checkpoints and the original goal archive come from the course. The two diffusion updates are stored as binary patches against the supplied policy. Restoration needs Git.
+
+```bash
+PYTHON_BIN="$(uv python find 3.13)" bash scripts/setup.sh
+source .venv/bin/activate
+uvx --from huggingface_hub hf download YongYong/cis6280-stack-world-models-v2 \
+  jepa/smwm-c3/model.pt policy/df-smwm-c1-sigma04/policy.pt --local-dir checkpoints
+uvx --from huggingface_hub hf download YongYong/cis6280-stack-datasets-v2 --repo-type dataset \
+  goals/scripted-val300-every80/goals.npz --local-dir dataset
+sha256sum -c docs/contact_planner/weights.sha256
+python scripts/benchmark_training.py --restore-only
+export CUDA_VISIBLE_DEVICES=0 CUDA_DEVICE_ORDER=PCI_BUS_ID MUJOCO_GL=egl MUJOCO_EGL_DEVICE_ID=0
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python scripts/benchmark_training.py --gpu 0 --workers 4 \
+  --arms goal upper_opening_options_anchor upper_anchor_unranked
+```
+
+The launcher runs [Stage 5](assignment/training/planning/evaluate.py) with 300 scenes, four targets, 1,795 controls, a resolution of 128 per camera and sampler seeds 0, 2 and 3. It uses the same CUDA graph option for every agent. See the [full command list](results/stage5-commands.txt) for ablations and separate output paths.
+
+## What changes
+
+- **Offline search.** [EMPSO](assignment/training/training/mcts_option_teacher.py) searches physical training replays for short, stable pick-and-place motions. [Distillation](assignment/training/training/mcts_option_fit.py) fits a motion profile and uses AdamW to adapt a diffusion policy to successful trajectories.
+- **Planning.** The [tree](assignment/training/planning/option_mcts.py) ranks alternative boxes and approaches with the frozen world model. A [learned order comparison](assignment/training/planning/geometry_order.py) can veto a change of opening box. The visual guide determines later choices. Both the selected planner and its ranking control execute the diffusion block nearest the guide.
+- **Observation and control.** [Stereo RGB estimates](assignment/training/planning/stereo_calibration.py), static grasp calibration and an [explicit controller](assignment/training/planning/contact_guide.py) guide contact and recovery. The agent uses supplied RGB goals and its own commands. Simulation states and physical replay labels are used offline. The sampler seed initializes random draws.
+
+The score belongs to the full system. Restricting box search improved sustained success over unrestricted search. The teacher and denoiser controls are separate comparisons. See the [method notes](docs/contact_planner/README.md) for data provenance and limitations.

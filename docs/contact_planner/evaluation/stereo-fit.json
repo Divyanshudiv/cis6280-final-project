@@ -1,0 +1,168 @@
+{
+  "protocol": {
+    "purpose": "Test whether supervised calibration of box dimensions and wrist origin improves the existing MCTS and EMPSO controller.",
+    "inputs": "A single stereo reset frame. Camera matrices, inventory and four reset slots are common static priors. The calibration module only receives RGB.",
+    "labels": "Width, height, color and center coordinates from the simulator at training resets only.",
+    "splits": {
+      "fit": {
+        "first": 2136000,
+        "layouts": 4096
+      },
+      "develop": {
+        "first": 2156000,
+        "layouts": 512
+      },
+      "check": {
+        "first": 2176000,
+        "layouts": 512
+      }
+    },
+    "validation": "Select the estimator on development by exact width and height inventory and, among comparable models, mean center error. Report performance on separate check resets, and check transfer on the saved train-split GPU initial views. Only consider full-episode use if both mean center error and inventory classification improve on check.",
+    "controller": "Hold EMPSO weights, visual outcome heads and MCTS fixed. Compare the chosen calibration with the incumbent on paired training scenes, with one attempt per episode for reset calibration. Compare on additional fresh layouts if promising. No per-layout selection and no public validation labels are used for fitting."
+  },
+  "fit": {
+    "results": [
+      {
+        "layouts": 512,
+        "all_correct": 490,
+        "width_errors": 24,
+        "height_errors": 0,
+        "color_errors": 0,
+        "mean_mm": 0.60576699530867,
+        "p95_mm": 1.284878934435767,
+        "wrist_mm": 0.5463393442290503,
+        "incomplete": 0,
+        "penalty": 1.0,
+        "representation": "binary",
+        "min_vote": 53.46154022216797
+      },
+      {
+        "layouts": 512,
+        "all_correct": 492,
+        "width_errors": 22,
+        "height_errors": 0,
+        "color_errors": 0,
+        "mean_mm": 0.6040679002399225,
+        "p95_mm": 1.2925072992028852,
+        "wrist_mm": 0.541915294233502,
+        "incomplete": 0,
+        "penalty": 10.0,
+        "representation": "binary",
+        "min_vote": 53.46154022216797
+      },
+      {
+        "layouts": 512,
+        "all_correct": 484,
+        "width_errors": 31,
+        "height_errors": 0,
+        "color_errors": 0,
+        "mean_mm": 0.6499983529768072,
+        "p95_mm": 1.4106799099069418,
+        "wrist_mm": 0.5662579283691703,
+        "incomplete": 0,
+        "penalty": 100.0,
+        "representation": "binary",
+        "min_vote": 53.46154022216797
+      },
+      {
+        "layouts": 512,
+        "all_correct": 512,
+        "width_errors": 0,
+        "height_errors": 0,
+        "color_errors": 0,
+        "mean_mm": 0.2653742412725999,
+        "p95_mm": 0.5865050121613583,
+        "wrist_mm": 0.2366535400043141,
+        "incomplete": 0,
+        "penalty": 1.0,
+        "representation": "soft",
+        "min_vote": 53.46154022216797
+      },
+      {
+        "layouts": 512,
+        "all_correct": 510,
+        "width_errors": 2,
+        "height_errors": 0,
+        "color_errors": 0,
+        "mean_mm": 0.2954296230928156,
+        "p95_mm": 0.650606736731149,
+        "wrist_mm": 0.27328846590110906,
+        "incomplete": 0,
+        "penalty": 10.0,
+        "representation": "soft",
+        "min_vote": 53.46154022216797
+      },
+      {
+        "layouts": 512,
+        "all_correct": 506,
+        "width_errors": 6,
+        "height_errors": 0,
+        "color_errors": 0,
+        "mean_mm": 0.4055961372408967,
+        "p95_mm": 0.914668663434087,
+        "wrist_mm": 0.3902962934973789,
+        "incomplete": 0,
+        "penalty": 100.0,
+        "representation": "soft",
+        "min_vote": 53.46154022216797
+      },
+      {
+        "layouts": 512,
+        "all_correct": 505,
+        "width_errors": 7,
+        "height_errors": 0,
+        "color_errors": 0,
+        "mean_mm": 0.41321046898038377,
+        "p95_mm": 0.944602544693369,
+        "wrist_mm": 0.2677793693176953,
+        "incomplete": 0,
+        "penalty": 1.0,
+        "representation": "ratio",
+        "min_vote": 53.46154022216797
+      },
+      {
+        "layouts": 512,
+        "all_correct": 502,
+        "width_errors": 10,
+        "height_errors": 0,
+        "color_errors": 0,
+        "mean_mm": 0.4469366994692518,
+        "p95_mm": 1.0337363210031147,
+        "wrist_mm": 0.28966493146539124,
+        "incomplete": 0,
+        "penalty": 10.0,
+        "representation": "ratio",
+        "min_vote": 53.46154022216797
+      },
+      {
+        "layouts": 512,
+        "all_correct": 485,
+        "width_errors": 31,
+        "height_errors": 0,
+        "color_errors": 0,
+        "mean_mm": 0.5636485797153367,
+        "p95_mm": 1.3477935297333115,
+        "wrist_mm": 0.3978585982118655,
+        "incomplete": 0,
+        "penalty": 100.0,
+        "representation": "ratio",
+        "min_vote": 53.46154022216797
+      }
+    ],
+    "selected": {
+      "layouts": 512,
+      "all_correct": 512,
+      "width_errors": 0,
+      "height_errors": 0,
+      "color_errors": 0,
+      "mean_mm": 0.2653742412725999,
+      "p95_mm": 0.5865050121613583,
+      "wrist_mm": 0.2366535400043141,
+      "incomplete": 0,
+      "penalty": 1.0,
+      "representation": "soft",
+      "min_vote": 53.46154022216797
+    }
+  },
+  "sha256": "7ab38bf95d5834eb13db8b0af778851c4395bfe602d314754ff3ee02032b3ccc"
+}

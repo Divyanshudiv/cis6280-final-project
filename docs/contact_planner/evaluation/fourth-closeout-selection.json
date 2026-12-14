@@ -1,0 +1,76 @@
+{
+  "label": "full",
+  "config": {
+    "motion_profile": "outputs/mcts-option-swarm-v1/fit-16/empso-profile.npz",
+    "option_outcome_model": "outputs/world-choice-swarm-v1/fallback/empso-early.npz",
+    "fourth_placement_model": "outputs/fourth-feedback-v1/models/empso-high.npz",
+    "fourth_recovery": "timed"
+  },
+  "challenge_layouts": [
+    1463000,
+    1463001,
+    1463004,
+    1463006,
+    1463007,
+    1463010,
+    1463011,
+    1463012,
+    1463015,
+    1463016,
+    1463018,
+    1463023,
+    1463029,
+    1463037,
+    1463042,
+    1463047,
+    1463055,
+    1463057,
+    1463071,
+    1463073,
+    1463075,
+    1463078
+  ],
+  "scores": {
+    "champion": [
+      78,
+      62,
+      8
+    ],
+    "access": [
+      79,
+      62,
+      8
+    ],
+    "recognition": [
+      78,
+      62,
+      8
+    ],
+    "combined": [
+      79,
+      62,
+      8
+    ],
+    "timed": [
+      79,
+      62,
+      8
+    ],
+    "full": [
+      79,
+      63,
+      9
+    ]
+  },
+  "hashes": {
+    "policy": "fc283d74abd3ebe261c75bbfce2c327f016c1febbacb88639f018673717d5733",
+    "motion_profile": "b9ebdad40ed52fa2743f5a165fa32a84efc242d2902580be5a5513a7954b6882",
+    "option_outcome_model": "3096a9d8a3e02d90bc087491672d9077ef2431c579be8e744387964522eb697f",
+    "world": "26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa",
+    "fourth_selector": "058cdf7719e4aacc0001833512b0324f8fa83a16e7b234857330ce20cc2def99",
+    "protocol": "cd4ab26e8f8ecad2722fdd33d63929011edddb43953d5aaa87f0e6137afd59c1",
+    "fourth_recovery.py": "7fdce61fce9915acd592b272dbfb7046c1aff79210394828005aa2f7580c1a93",
+    "option_mcts.py": "62d5c4981df8c55b2ae32e3d90aa1e543a81667c1c3689ef8c92f153f214dd2e",
+    "contact_guide.py": "429a45750b9d413fda4edbb41d34c2424d4a74ec405994935b48286ec5b53b98"
+  }
+}

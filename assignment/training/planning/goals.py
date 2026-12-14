@@ -23,6 +23,9 @@ def init_worker(counter, gpus):
         counter.value += 1
     os.environ['MUJOCO_GL'] = 'egl'
     os.environ['MUJOCO_EGL_DEVICE_ID'] = str(gpus[rank % len(gpus)])
+    if os.environ.get('LIBGL_ALWAYS_SOFTWARE') == '1':
+        from assignment.training.planning.software_rendering import select_software_renderer
+        select_software_renderer()
 
 
 def scene_goals(job):

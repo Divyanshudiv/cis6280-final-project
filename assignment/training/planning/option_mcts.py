@@ -8,7 +8,7 @@ from assignment.training.planning.contact_guide import ACTION_SCALE
 
 
 @torch.no_grad()
-def complete_prefixes(policy, context, prefixes, noise, n_steps, prefix_noise=0.0):
+def complete_prefixes(policy, context, prefixes, noise, n_steps, prefix_noise=0.0, *, goal=None):
     """Denoise the suffix with zero or low noise on the correction prefix."""
     horizon = noise.shape[1]
     length = prefixes.shape[1]
@@ -26,7 +26,7 @@ def complete_prefixes(policy, context, prefixes, noise, n_steps, prefix_noise=0.
     start[:length] = prefix_noise
     times = start[None].expand(len(actions), -1)
     for step in range(n_steps):
-        velocity = policy(context, actions, times * (1 - step / n_steps)).float()
+        velocity = policy(context, actions, times * (1 - step / n_steps), goal=goal).float()
         actions = actions - (times / n_steps)[..., None] * velocity
     return actions
 
@@ -110,32 +110,126 @@ class OptionMCTSAgent(ConstrainedContactAgent):
         early_inspection=False,
         empty_travel_scale=1.0,
         carry_speed=1.0,
+        first_box_model=None,
+        motion_profile=None,
+        placement_readout=None,
+        option_outcome_model=None,
+        fourth_placement_model=None,
+        fourth_recovery=None,
+        adaptive_color=False,
+        stereo_model=None,
+        anchor_reset=False,
+        bounded_center=False,
+        profile_tree=False,
+        common_noise=False,
+        grip_delta=None,
         **kwargs,
     ):
         if not math.isfinite(support_weight) or support_weight < 0:
             raise ValueError("support_weight must be finite and nonnegative")
+        if not isinstance(common_noise, bool):
+            raise ValueError("common_noise must be boolean")
+        self.common_noise = common_noise
         if not isinstance(early_inspection, bool):
             raise ValueError("early_inspection must be a boolean")
         if not all(math.isfinite(rate) and rate > 0 for rate in (empty_travel_scale, carry_speed)):
             raise ValueError("Travel speeds must be finite and positive")
         super().__init__(*args, **kwargs)
+        self.fourth_placement_model = None
+        if fourth_placement_model is not None:
+            if motion_profile is None:
+                raise ValueError("A fourth placement model requires a motion profile")
+            from assignment.training.planning.fourth_profile import FourthProfile
+            self.fourth_placement_model = FourthProfile(fourth_placement_model)
+        self.placement_readout = None
+        if placement_readout is not None:
+            from assignment.training.planning.placement_readout import PlacementReadout
+            self.placement_readout = PlacementReadout(placement_readout)
+        self.motion_profile = None
+        self.option_outcome_model = None
+        if option_outcome_model is not None:
+            if motion_profile is None:
+                raise ValueError("An option outcome model requires a motion profile")
+            from assignment.training.planning.motion_profile import OptionOutcomeModel
+            self.option_outcome_model = OptionOutcomeModel(option_outcome_model)
+        self.fourth_recovery = fourth_recovery
+        if fourth_recovery is not None and motion_profile is None:
+            raise ValueError("Fourth-attempt recovery requires a motion profile")
+        if profile_tree and (motion_profile is None or not self.rank_options):
+            raise ValueError("Profiled approaches require a trained motion model and MCTS")
+        if grip_delta is not None and (motion_profile is None or fourth_recovery != "timed"):
+            raise ValueError("The grip correction requires the trained timed recovery controller")
+        self.profile_tree = profile_tree
+        if motion_profile is not None:
+            from assignment.training.planning.motion_profile import MotionGuide, ProfileStudent
+            if grip_delta is not None:
+                from assignment.training.planning.grip_adjustment import GripAdjustmentGuide
+                self.guide = GripAdjustmentGuide(grip_delta)
+            elif fourth_recovery is None:
+                self.guide = MotionGuide()
+            elif fourth_recovery in ("retry_fourth", "retry_late", "retry_carry", "retry_twice"):
+                from assignment.training.planning.pickup_recovery import PickupRecoveryGuide
+                self.guide = PickupRecoveryGuide(
+                    include_third=fourth_recovery in ("retry_late", "retry_twice"),
+                    check_carry=fourth_recovery in ("retry_carry", "retry_twice"),
+                    retry_limit=2 if fourth_recovery == "retry_twice" else 1,
+                )
+            else:
+                from assignment.training.planning.fourth_recovery import FourthRecoveryGuide
+                self.guide = FourthRecoveryGuide(fourth_recovery)
+            self.motion_profile = ProfileStudent(motion_profile)
+        if anchor_reset and stereo_model is None:
+            raise ValueError("A reset anchor requires stereo calibration")
+        if stereo_model is not None:
+            from assignment.training.planning.stereo_calibration import CalibratedBoxPerception
+            self.guide.perception = CalibratedBoxPerception(stereo_model, anchor_reset)
+        elif adaptive_color:
+            from assignment.training.planning.visual_geometry import AdaptiveBoxPerception
+            self.guide.perception = AdaptiveBoxPerception()
         self.guide.empty_travel_scale = empty_travel_scale
         self.guide.carry_speed = carry_speed
+        if not isinstance(bounded_center, bool) and bounded_center != "upper":
+            raise ValueError("bounded_center must be a boolean or 'upper'")
+        self.guide.bounded_center = bounded_center
         self.option_tracker = ApproachGuide(self.guide)
         self.support_weight = support_weight
         self.early_inspection = early_inspection
+        self.first_box_model = None
+        if first_box_model is not None:
+            from assignment.training.planning.box_choice import load_ranker
+            self.first_box_model = load_ranker(first_box_model)
+
+    def _choose_chunk(self, blocks, costs, pred):
+        if self.placement_readout is not None:
+            key = (self.guide.phase, len(self.guide.placed))
+            late = self.guide.phase == "release" or (self.guide.phase == "lower" and self.guide.age >= 10)
+            if late and key[1] and key not in self.scored_placements:
+                self.scored_placements.add(key)
+                chosen = self.placement_readout.select(self, blocks, costs, pred)
+                self.placement_changes += int(chosen != int(costs.argmin()))
+                return chosen
+        return super()._choose_chunk(blocks, costs, pred)
 
     def reset(self, *args, **kwargs):
+        self.scored_placements = set()
+        self.placement_changes = 0
         super().reset(*args, **kwargs)
+        if hasattr(self.guide.perception, "start_episode"):
+            self.guide.perception.start_episode()
         self.option_generator = torch.Generator(self.device).manual_seed(
             (self.generator.initial_seed() + 127723) % (2**63 - 1)
         )
         self.event_cursor = 0
         self.inspection_streak = 0
         self.inspection_frame = None
+        self.fourth_step = None
+        self.fourth_changed = False
+        self.first_box_decided = False
+        self.profile_uses = 0
+        self.profile_changes = 0
 
     def step(self, frame):
-        if self.early_inspection:
+        if self.early_inspection or self.fourth_recovery is not None:
             self.inspection_frame = frame
         return super().step(frame)
 
@@ -163,16 +257,35 @@ class OptionMCTSAgent(ConstrainedContactAgent):
     def _proposals(self, z):
         if self.early_inspection:
             self._check_inspection(z)
+        if self.fourth_recovery is not None and self.guide.needs_review():
+            _, release, counts = self.score.count_release.features(z - self.initial)
+            self.guide.review(self.inspection_frame, float(release.item()), float(counts[3:].sum().item()))
         events = self.guide.events[self.event_cursor :]
         if any(event["to_phase"] == "clear" for event in events):
-            self.choose_option(z)
+            if self.rank_options:
+                self.choose_option(z)
+            if self.motion_profile is not None:
+                profile = self.motion_profile(self.guide)
+                if self.option_outcome_model is not None:
+                    from assignment.training.planning.motion_profile import features
+                    refined, _ = self.option_outcome_model.refine(features(self.guide), profile)
+                    self.profile_changes += int(not np.array_equal(profile, refined))
+                    profile = refined
+                if len(self.guide.placed) == 3 and self.fourth_step is None:
+                    self.fourth_step = self.guide.step_count
+                    if self.fourth_placement_model is not None:
+                        updated = self.fourth_placement_model(self.guide, profile)
+                        self.fourth_changed = not np.array_equal(profile, updated)
+                        profile = updated
+                self.guide.apply(profile)
+                self.profile_uses += 1
         self.event_cursor = len(self.guide.events)
         return super()._proposals(z)
 
     def choose_option(self, current):
         guide = self.guide
         default = guide.index
-        boxes = [i for i in range(len(guide.boxes)) if i not in guide.placed and i not in guide.failed]
+        boxes = guide.available_boxes()
         n = len(boxes)
         if n < 2:
             return None
@@ -188,15 +301,24 @@ class OptionMCTSAgent(ConstrainedContactAgent):
         mean = context.new_tensor(self.a_mean)
         scale = context.new_tensor(self.a_std)
         # Four-second root edges. Anchor the first six blocks of each approach.
-        raw = np.stack([tracker._tape(i, 0.055, np.zeros(2), 1.0, 6) for i in boxes])
+        if self.profile_tree:
+            from assignment.training.planning.profiled_approach import approach, for_box
+            plans = [for_box(guide, i, self.motion_profile, self.option_outcome_model) for i in boxes]
+            raw = np.stack([approach(plan, 6) for plan in plans])
+        else:
+            raw = np.stack([tracker._tape(i, 0.055, np.zeros(2), 1.0, 6) for i in boxes])
         noise = torch.randn(n, 8, 125, device=self.device, generator=self.option_generator)
+        if self.common_noise:
+            # Couple root completions across boxes without changing the next RNG state.
+            noise = noise[:1].expand_as(noise)
+        policy_goal = self.policy_goal()
         roots = complete_prefixes(
             self.policy,
             context,
             (context.new_tensor(raw) - mean) / scale,
             noise,
             self.n_steps,
-            prefix_noise=0.04,
+            prefix_noise=0.04, goal=policy_goal,
         )
         roots = self._constrain_proposals(roots)
         past = self.executed[-(len(self.frames) - 1) :] if len(self.frames) > 1 else []
@@ -210,6 +332,10 @@ class OptionMCTSAgent(ConstrainedContactAgent):
         # held at its last observed position for these short approach prefixes.
         variants = []
         for j, box in enumerate(boxes):
+            if self.profile_tree:
+                variants.append([approach(plans[j], 4, applied[j], dx, speed)
+                                 for dx, speed in ((0., 1.), (0.003, 0.85))])
+                continue
             target = guide.targets.copy()
             for command in applied[j]:
                 target = np.clip(target + command * ACTION_SCALE, guide.low, guide.high)
@@ -223,6 +349,9 @@ class OptionMCTSAgent(ConstrainedContactAgent):
         guides = (context.new_tensor(np.asarray(variants)) - mean) / scale
         # A leaf's kth visit uses the same noise in both experimental arms.
         noise = torch.randn(n, 2, 4 * n, 8, 125, device=self.device, generator=self.option_generator)
+        if self.common_noise:
+            # Couple only matching child types and visit numbers.
+            noise = noise[:1].expand_as(noise)
         visits = np.zeros((n, 2), int)
         totals = np.zeros((n, 2))
         count = 4 * n
@@ -240,7 +369,7 @@ class OptionMCTSAgent(ConstrainedContactAgent):
                 guides[j : j + 1, k],
                 noise[j : j + 1, k, visits[j, k]],
                 self.n_steps,
-                prefix_noise=0.04,
+                prefix_noise=0.04, goal=policy_goal,
             )
             tail = self._constrain_proposals(tail)
             c = self.encoder.cfg.context
@@ -260,6 +389,9 @@ class OptionMCTSAgent(ConstrainedContactAgent):
         means = totals.sum(1) / visits.sum(1)
         winner = int(np.argmax(means))
         selected = boxes[winner] if means[winner] - means[boxes.index(default)] >= 0.20 else default
+        if not self.first_box_decided:
+            self.first_box_decided = True
+            selected = self.first_box(boxes, means, selected)
         if selected != default:
             guide.tries[default] -= 1
             saved = guide.failed
@@ -269,3 +401,10 @@ class OptionMCTSAgent(ConstrainedContactAgent):
                 guide.select()
             finally:
                 guide.failed = saved
+
+    def first_box(self, boxes, means, incumbent):
+        if self.first_box_model is None:
+            return incumbent
+        from assignment.training.planning.box_choice import candidate_pair
+        challenger, features = candidate_pair(self.guide, boxes, means, incumbent)
+        return challenger if self.first_box_model @ features > 0 else incumbent

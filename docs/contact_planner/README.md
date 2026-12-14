@@ -1,64 +1,51 @@
-# Contact-constrained planning
+# Training and evaluation notes
 
-On the assignment's public 300-layout validation set, the planner averaged **2.871 peak boxes** and **2.659 final boxes**. It used the frozen StackJEPA world model and Diffusion Forcing policy. The published goal planner averaged 1.41 peak boxes. The aggregate difference is +1.46 peak boxes. Some public layouts were used in earlier development. [Published benchmark](../../assignment/planning/README.md#benchmark-to-beat)
+## Offline motion search
 
-| Policy seed | Layouts | Mean peak | Mean final | Ended with ≥2 | Strict four-box success |
-|---|---:|---:|---:|---:|---:|
-| 0 | 300 | 2.873 | 2.633 | 254 | 97 |
-| 2 | 300 | 2.927 | 2.697 | 262 | 102 |
-| 3 | 300 | 2.813 | 2.647 | 259 | 102 |
-| All | 900 episodes | 2.871 | 2.659 | 775 | 301 |
-
-Peak is the maximum number placed during an episode. Final is the tower count at termination. Strict success requires four boxes and ten consecutive released control steps. The 95% layout-bootstrap intervals are [2.761, 2.979] for mean peak and [2.550, 2.768] for mean final. [All episode scores](episodes.csv) · [Aggregate and per-seed metrics](summary.json) · [Original per-episode JSONs](original_episode_json.zip)
-
-The original 900-episode run called the assignment evaluator’s episode function from a resumable runner and saved one JSON per episode, including `agent_s`. The ZIP preserves those records byte for byte.
-
-## How the planner works
-
-Every five control steps, a calibrated two-camera RGB guide selects a target box and estimates an approach, grasp, carry or release command. The frozen policy samples eight unconstrained sequences and completes eight slightly noised, two-block guide prefixes at different speeds. When visual initialization is unavailable it supplies all sixteen sequences directly. The world model rolls out each sequence for sixteen blocks. The planner scores predicted placement progress, loss of existing boxes, latent distance to the active subgoal and predicted branch outcome. It selects among candidates whose immediate command is close to the guide, always retaining at least four. It executes one block and observes again. Runtime inputs are images and the controller's own action history. The guide uses static camera and hand calibration, and the three bundled score heads were fitted offline with simulator-derived labels. [Planner](../../assignment/training/planning/constrained_contact_planning.py) · [Score heads](../../assignment/training/planning/contact_score.py)
-
-## Reproduce on a CUDA server
-
-From a fresh clone, install the hand assets and download the two released checkpoints and public goal images. The three auxiliary score heads are included with the code. [Assignment artifacts](../../assignment/training/README.md)
+Use the environment and course downloads from the [setup](../../README.md#run-the-benchmark). The original 24 layouts come from the course training split, beginning at 820000. The first 16 supply fit examples. The other eight support the teacher comparison. These commands collect the MCTS decision points and start a separate fit. The precomputed updates in this branch suffice for evaluation.
 
 ```bash
-bash scripts/setup.sh
-source .venv/bin/activate
-hf download YongYong/cis6280-stack-world-models-v2 \
-  jepa/smwm-c3/model.pt policy/df-smwm-c1-sigma04/policy.pt --local-dir checkpoints
-hf download YongYong/cis6280-stack-datasets-v2 --repo-type dataset \
-  goals/scripted-val300-every80/goals.npz --local-dir dataset
-sha256sum -c docs/contact_planner/weights.sha256
-export MUJOCO_GL=egl
-python -m assignment.training.planning.evaluate \
-  checkpoints/policy/df-smwm-c1-sigma04/policy.pt \
-  --world-model checkpoints/jepa/smwm-c3/model.pt \
-  --goals dataset/goals/scripted-val300-every80/goals.npz \
-  --kind contact --scenes 300 --target-count 4 --horizon 1795 \
-  --sample-seeds 0 2 3 --gpus 0,1 --workers 2 --out-dir outputs/contact
+python -m assignment.training.planning.goals --out outputs/box-choice-pilot/goals \
+  --split train --start-seed 820000 --scenes 24 --every 80 --stages 4 \
+  --horizon 1795 --resolution 128 --gpus 0 --workers 1
+python -m assignment.training.training.mcts_option_roots --count 24
+CUDA_VISIBLE_DEVICES='' python -m assignment.training.training.mcts_option_teacher --workers 4
+python -m assignment.training.training.mcts_option_fit --train-layouts 16 --arms empso random
 ```
 
-To reproduce MCTS, change the last command to use `--kind contact-mcts` and `--out-dir outputs/contact-mcts`. Use the GPU indices available on the host. On Linux hosts with multiple EGL vendors, setting `__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json` selects NVIDIA EGL when that vendor file exists. The original run used NVIDIA EGL, CUDA, two RTX 4000 Ada GPUs and the original task deadline. Average the three equal-size seed reports. The assignment's published planner uses `--kind goal --configs '{"candidates":16,"generate":16,"execute":1,"tau":0.25}'` with the same inputs and scenes. The geometric comparison needs only the hand assets. [Run the RGB controller](evaluation/rgb-servo/README.md)
+At each eligible start the teacher compares a nominal motion and 24 trials. EMPSO and ordinary PSO use six particles over four populations. Uniform search shares their initial population and request budget. Each particle changes three grasp offsets, clearance, unloaded and loaded travel speed, descent speed, release height, inspection position and visual correction during lowering. Replays use simulator state and target membership to score retention, placement, error and duration. These signals are available only to the offline teacher.
 
-## Training on the new server
+EMPSO and uniform search succeeded on the same 57 fitting starts. EMPSO supplied 588 overlapping 80-control windows, uniform search 665. The goal projection and rank-eight attention updates use 200 AdamW steps, batch size 32, learning rate 0.0001 and training seed 63245. The world model stays frozen. The [student](../../assignment/training/training/swarm_student.py) merges the updates into the deployed weights.
 
-The proposed first experiment measures whether MCTS overlooks successful branches or needs better diffusion proposals. It uses training layouts visited by the planner. [Training-track experiment design](training_track.md)
+## Other learned components
 
-The original five-stage pipeline is included. Stage 4 adapts the predictor while freezing the image encoder. For the released-data procedure, fetch the on-policy rollout shards and Stage 2 initializer, then follow the training track's Stage 4 command. The Stage 4 trainer uses one GPU per run. Stage 2 supports distributed training with `torchrun`. For contact-specific Stage 4 training, the released collector would need to record alternatives proposed by the new planner on training layouts. The 900 benchmark records contain evaluation metrics. [Training instructions and artifact downloads](../../assignment/training/README.md)
-
-To reproduce the assignment's predictor training on the new host, run from the activated project environment. Choose a fresh output directory for each run.
+The compact [training records](../../training_records) contain the physical scores and visual features used by the auxiliary regressions. No validation data are required. To refit these small models to a new directory, run
 
 ```bash
-hf download YongYong/cis6280-stack-datasets-v2 --repo-type dataset --local-dir dataset \
-  --include "onpolicy-smwm-c3/*"
-hf download YongYong/cis6280-stack-world-models-v2 jepa/smwm-c3/pretrain.pt --local-dir checkpoints
-CUDA_VISIBLE_DEVICES=0 python -m assignment.training.training.finetune_onpolicy \
-  --data dataset/onpolicy-smwm-c3 --init checkpoints/jepa/smwm-c3/pretrain.pt \
-  --goals dataset/goals/scripted-val300-every80/goals.npz --out outputs/stage4-reproduction
+python -m assignment.training.training.fit_decisions
 ```
 
-## Option search
+- The early predictor fits within-start differences from 65 eligible starts on the same 16 training layouts. The original early search records lacked the blue indicator. The profile regression uses the recomputed visual features. The early predictor preserves its original inactive indicator.
+- The [fourth-placement search](../../assignment/training/training/fourth_feedback.py) supplied 60 eligible starts in a separate pool of 64 training layouts. The deployed selector uses 24 bootstrap predictors.
+- The [order teacher](../../assignment/training/training/order_teacher.py) compares all 24 box permutations. The opening score fits 64 layouts using the nominal setting and four perturbed support positions. The [protocol](evaluation/order-teacher-protocol.json) describes training and the 32 reserved layouts.
+- The stereo model fits 4,096 training scenes with RGB images and simulator geometry labels. An additional 512 were used to choose the representation and regularization. A further 512 were reserved for checking.
 
-The optional `--kind contact-mcts` uses a shallow tree to select the next box before the frozen contact planner executes the grasp. On 900 episodes, it averaged 3.162 peak and 2.752 final boxes at 1.32× the baseline’s mean agent time. [Paired comparison and evaluator JSONs](evaluation/README.md)
+```bash
+export CUDA_VISIBLE_DEVICES='' PYTORCH_NVML_BASED_CUDA_CHECK=1
+export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=1 MUJOCO_GL=egl
+export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+python -m assignment.training.training.calibration_data --workers 4
+python -m assignment.training.training.calibration_fit --fit --evaluate check --workers 4
+```
 
-The follow-up study ran 448 additional CUDA episodes with the same frozen models. The box-order bonus and faster empty-hand travel both fell short of a repeatable peak improvement. A second tree for carry speed and earlier visual inspection also fell short in screening. Use the original MCTS configuration for the reported benchmark. [MCTS refinements and episode scores](evaluation/mcts-refinements/README.md)
+## Online decisions
+
+The controller sees the two camera views, initial RGB observation, supplied RGB subgoals and its own action history. It uses fixed camera calibration, reset slots and wrist offset, box inventory, target position, joint limits and size-dependent hand poses. It integrates the commands it issued. A scripted sequence handles grasp, transport, release and recovery. One phase-specific rule speeds up the last motion after control 1,395. A color vote may confirm placement even if localization is poor. Above an existing support, the planner preserves the previous target if the fitted center fails the existing 45 mm horizontal or 35 mm vertical test. The [initial study](evaluation/inspection-protocol.json) and [follow-up](evaluation/inspection-followup-protocol.json) used separate training cohorts.
+
+The [agent factory](../../assignment/training/planning/geometry_order.py) resolves the trained bundle next to the restored policy. With world-model ranking enabled, the planner evaluates two levels of diffusion-completed actions. The root chooses a box and the second level distinguishes two approaches. Only the screened opening may override the guide. The matched control omits forecasts. Both choose a five-control block by distance to the visual guide.
+
+## Provenance
+
+The three [fixed scoring networks](../../assignment/training/planning/contact_score.py) for count and release, manipulation stages and branch value were trained offline using simulator-derived labels in earlier work on this project. Their weights are unchanged from commit `9e25c9e`. Their original scene lists and fitting scripts are unavailable in this checkout. The new fits used the training split. Public validation informed model selection and error analysis. Treat the 900 episodes as public development results.
+
+The [reference evaluator](evaluation/stage5-9540172.txt) records the course source. The working evaluator adds agent types, connects them to the existing reset interface, and writes extra metadata and final counts. Scene selection, policy seeds, horizon, target, timing and the mean peak metric retain the course definitions. The [original report files](../../results/validation-json.zip) are separate from the model assets.

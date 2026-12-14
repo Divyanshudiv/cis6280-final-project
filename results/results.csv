@@ -1,0 +1,14 @@
+run,description,seed_0,seed_2,seed_3,mean_max_placed,mean_final_count,reached_four,strict_successes,episodes,agent_s,compute_ratio,peak_sum,gpu,workers
+single,Course single diffusion sample,,,,1.27,,,,,,,,,
+goal_reference,Course goal planner with 16 candidates,,,,1.41,,,,,,,,,
+goal,Timing baseline on the same GPU. Released goal planner,1.280000,1.383333,1.383333,1.348889,1.106667,19,12,900,40.570667,1.000000,1214,NVIDIA H100 PCIe,4
+options_anchor,EMPSO with unrestricted MCTS,3.943333,3.963333,3.956667,3.954444,3.714444,860,791,900,38.262778,0.943114,3559,NVIDIA H100 PCIe,4
+anchor_unranked,EMPSO with guide ordering,3.970000,3.963333,3.966667,3.966667,3.895556,880,854,900,31.962222,0.787816,3570,NVIDIA H100 PCIe,4
+released_options_anchor,Released diffusion with EMPSO motion models and unrestricted MCTS,3.940000,3.920000,3.943333,3.934444,3.685556,844,773,900,38.394000,0.946349,3541,NVIDIA H100 PCIe,4
+released_anchor_unranked,Released diffusion with EMPSO motion models and guide ordering,3.970000,3.976667,3.956667,3.967778,3.874444,881,843,900,32.230222,0.794422,3571,NVIDIA H100 PCIe,4
+uniform_options_anchor,Uniform training with unrestricted MCTS,3.906667,3.900000,3.913333,3.906667,3.387778,819,670,900,43.977000,1.083960,3516,NVIDIA H100 PCIe,4
+opening_options_anchor,EMPSO with screened MCTS,3.966667,3.966667,3.970000,3.967778,3.902222,881,859,900,37.070222,0.913720,3571,NVIDIA H100 PCIe,4
+uniform_anchor_unranked,Uniform training with guide ordering,3.850000,3.873333,3.873333,3.865556,3.561111,797,724,900,39.535222,0.974478,3479,NVIDIA H100 PCIe,4
+uniform_opening_options_anchor,Uniform training with screened MCTS,3.936667,3.953333,3.946667,3.945556,3.681111,863,779,900,42.042222,1.036271,3551,NVIDIA H100 PCIe,4
+released_opening_options_anchor,Released diffusion with EMPSO motion models and screened MCTS,3.973333,3.973333,3.960000,3.968889,3.858889,880,839,900,37.032444,0.912789,3572,NVIDIA H100 PCIe,4
+upper_opening_options_anchor,EMPSO with screened MCTS and support correction,3.986667,3.990000,3.996667,3.991111,3.926667,892,870,900,36.380444,0.896718,3592,NVIDIA H100 PCIe,4

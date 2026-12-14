@@ -24,6 +24,8 @@ def carry_speed_scale(distance, cruise_speed):
 
 
 class ContactGuide:
+    bounded_center = False
+
     def __init__(self):
         self.empty_travel_scale = 1.0
         self.carry_speed = 1.0
@@ -76,8 +78,11 @@ class ContactGuide:
         self.phase = phase
         self.age = 0
 
+    def available_boxes(self):
+        return [i for i in range(len(self.boxes)) if i not in self.placed and i not in self.failed]
+
     def select(self):
-        available = [i for i in range(4) if i not in self.placed and i not in self.failed]
+        available = self.available_boxes()
         if not available:
             self.transition("park")
             return
@@ -118,7 +123,14 @@ class ContactGuide:
             box.position = estimate.position.copy()
             box.fit_error = estimate.fit_error
             if self.phase in ("clear", "approach") and estimate.position[2] < box.size[2] / 2 + 0.015:
-                self.source[:2] = estimate.position[:2]
+                # On the first approach, an occluding hand can bias the silhouette fit.
+                # Prefer the calibrated reset center only while the box appears stationary.
+                anchor = getattr(box, "reset_xy", None)
+                if (anchor is not None and self.tries[self.index] == 1
+                        and np.linalg.norm(estimate.position[:2] - anchor) < 0.012):
+                    self.source[:2] = anchor
+                else:
+                    self.source[:2] = estimate.position[:2]
         return estimate
 
     def top_face_votes(self, frame, box):
@@ -196,7 +208,7 @@ class ContactGuide:
                 else:
                     self.transition("failed", reason="transport_timeout")
         elif phase == "lower":
-            desired_z = self.stack_height + box.size[2] / 2 + 0.002 - self.holding_offset[2]
+            desired_z = self.landing_height() - self.holding_offset[2]
             if abs(self.targets[2] - desired_z) < 0.0015 and self.age >= 10 or self.age >= 130:
                 self.release_targets = self.targets[:3].copy()
                 self.transition("release")
@@ -207,21 +219,27 @@ class ContactGuide:
                 self.retreat_failed = phase == "failed"
                 self.transition("inspect")
         elif phase == "inspect":
-            wanted = np.array([-0.10, -0.25, max(0.25, self.clearance)]) - self.offset
+            wanted = self.inspection_target()
             if np.linalg.norm(self.targets[:3] - wanted) < 0.004 and self.age >= 10:
                 self.transition("settle")
         elif phase == "settle" and self.age >= 15:
             predicted = np.r_[self.goal, self.stack_height + box.size[2] / 2]
             placed = self.perception.at_height(frame, box, predicted)
             votes = self.top_face_votes(frame, box)
-            visible = (
+            aligned = (
                 placed.observed
                 and np.linalg.norm(placed.position[:2] - self.goal) < 0.045
                 and abs(placed.position[2] - predicted[2]) < 0.035
-            ) or max(votes) >= 5
+            )
+            visible = aligned or max(votes) >= 5
             if not self.retreat_failed and visible:
                 box.position = predicted
-                if placed.observed:
+                # Color votes can confirm a placement without locating its
+                # center. In that case keep the last trusted support target.
+                # Before the first placement the target is only a workcell
+                # reference. In upper mode a physical support must exist.
+                bound = self.bounded_center is True or (self.bounded_center == "upper" and bool(self.placed))
+                if placed.observed and (aligned or not bound):
                     self.goal = placed.position[:2].copy()
                 self.stack_height += box.size[2]
                 self.placed.append(self.index)
@@ -231,6 +249,12 @@ class ContactGuide:
                     self.failed.append(self.index)
                 box.position = self.source.copy()
                 self.transition("select", visual_placed=False)
+
+    def inspection_target(self):
+        return np.array([-0.10, -0.25, max(0.25, self.clearance)]) - self.offset
+
+    def landing_height(self):
+        return self.stack_height + self.boxes[self.index].size[2] / 2 + 0.002
 
     def desired(self):
         desired = self.targets.copy()
@@ -269,14 +293,14 @@ class ContactGuide:
             if self.carry_speed != 1.0:
                 limits[:2] *= carry_speed_scale(np.linalg.norm(pos[:2] - self.goal), self.carry_speed)
         elif phase == "lower":
-            desired[:3] = np.r_[self.goal, self.stack_height + box.size[2] / 2 + 0.002] - self.holding_offset
+            desired[:3] = np.r_[self.goal, self.landing_height()] - self.holding_offset
             desired[3:] = self.closed
             limits[:3] = [0.0015, 0.0015, 0.002]
         elif phase == "release":
             desired[:3] = self.release_targets
             desired[3:] = self.closed + (self.open - self.closed) * min(1.0, (self.age + 1) / 25)
         elif phase == "inspect":
-            desired[:3] = np.array([-0.10, -0.25, max(0.25, self.clearance)]) - self.offset
+            desired[:3] = self.inspection_target()
         if self.empty_travel_scale != 1.0 and phase in ("clear", "approach", "inspect"):
             limits[:3] *= self.empty_travel_scale
         return desired, limits

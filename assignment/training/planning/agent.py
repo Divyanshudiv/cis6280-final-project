@@ -103,6 +103,11 @@ class GoalPlanningAgent(LatentPolicyAgent):
             prev = torch.cat([self._encode(np.asarray(init_frame)[None]), self.goals[:-1]])
             self.gap = (self.goals-prev).square().sum(-1)
 
+    def policy_goal(self):
+        if self.policy.cfg.goal_conditioned:
+            return ((self.goals[self.index] - self.z_mean) / self.z_std)[None]
+        return None
+
     def goal_index(self, z):
         while self.index < len(self.goals)-1 and \
                 (z-self.goals[self.index]).square().sum() < self.tau*self.gap[self.index]:
@@ -128,7 +133,7 @@ class GoalPlanningAgent(LatentPolicyAgent):
             pctx = [self.history[0]]*(self.policy.cfg.context-len(self.history))+self.history
             n = self.candidates
             blocks = self.policy.sample(torch.stack(pctx)[None].expand(n, -1, -1), self.generate, self.n_steps,
-                                        self.lag, self.generator)
+                                        self.lag, self.generator, goal=self.policy_goal())
             best = 0
             if n > 1:
                 # Pair the C-1 earlier context frames with the C-1 blocks executed after them,
