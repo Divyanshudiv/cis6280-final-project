@@ -81,6 +81,7 @@ An approach forecast cannot see what the next box will rest on several hundred c
 
 At the opening we append each candidate to the placed prefix and fill the remaining positions in guide order. We retain candidates with $F$ at least as high as the default completion and apply the same 0.20 margin to the highest tree value among them. A missing inventory disables this veto. Later trees still run for matched comparisons, but the guide chooses the box. We call this rule \emph{screened MCTS}.
 
+\input{tables/ablations}
 \subsection{Executing the motion}
 The selected box and motion parameters determine a reference action sequence. Every five controls we sample eight free sequences and eight with two guided blocks at speed multipliers from 0.82 to 1.18. We execute only the first block of the sample minimizing $0.65e_{\rm wrist}+0.35e_{\rm hand}$, where $e$ is mean absolute deviation from the unit-speed reference. This is also the execution rule when we turn off world-model ranking.
 

@@ -2,6 +2,8 @@
 
 import argparse
 import csv
+import io
+import json
 import tempfile
 import zipfile
 from pathlib import Path
@@ -41,7 +43,45 @@ def validation(path):
             yield name, [by_seed[s] for s in SAMPLERS]
 
 
-def summarize(groups):
+def development():
+    """Descriptive milestones from the earlier hardware or the diagnostic episode wrapper."""
+    expected = {(layout, seed) for layout in validation_layouts() for seed in SAMPLERS}
+    names = ("contact", "contact-mcts", "empso-full", "empso-early", "fourth")
+    rows = {k: {} for k in (*names, "goal")}
+    seconds = {"contact-mcts": [], "goal": []}
+
+    def add(name, seed, row):
+        key = int(row["scene_seed"]), int(seed)
+        if key not in expected or key in rows[name]:
+            raise ValueError(f"Invalid historical key {key} in {name}")
+        rows[name][key] = [int(row["max_placed"]), int(row["final_count"]), int(row["success"])]
+
+    with zipfile.ZipFile("results/development.zip") as archive:
+        for row in csv.DictReader(io.StringIO(archive.read("diagnostics.csv").decode())):
+            add(row["method"], row["sample_seed"], row)
+        for f in archive.namelist():
+            if f.endswith(".json"):
+                doc = json.loads(archive.read(f))
+                for row in doc["episodes"]:
+                    add(doc["kind"], doc["sample_seed"], row)
+                    seconds[doc["kind"]].append(row["agent_s"])
+    if any(arm.keys() != expected for arm in rows.values()):
+        raise ValueError("Incomplete public development run")
+    print("Development only, separate from current Stage 5 timing")
+    for name in names:
+        values = rows[name]
+        peaks = [mean(v[0] for (_, s), v in values.items() if s == seed) for seed in SAMPLERS]
+        peak, final, held = zip(*values.values())
+        print(
+            f"  {name:17} seeds {peaks[0]:.4f} {peaks[1]:.4f} {peaks[2]:.4f}  "
+            f"peak {mean(peak):.4f} final {mean(final):.4f} held {sum(held)}/900"
+        )
+    timing = mean(seconds["contact-mcts"])
+    reference = mean(seconds["goal"])
+    print(f"Earlier machine only, MCTS {timing:.2f}s / goal {reference:.2f}s = {timing / reference:.3f}x")
+
+
+def summarize(groups, ablations):
     times = {}
     data = {}
     for name, samplers in groups.items():
@@ -50,15 +90,27 @@ def summarize(groups):
             [[[r["max_placed"], r["final_count"], r["success"]] for r in rows] for rows in samplers],
             dtype=float,
         )
-    print(f"{'Agent':37}  Peak    Final   Held  Reached  Agent s   Ratio")
-    for name, a in data.items():
-        peak, final, _ = a.mean(axis=(0, 1))
-        print(
-            f"{name:37} {peak:7.4f} {final:7.4f} {int(a[:, :, 2].sum()):5d} "
-            f"{int((a[:, :, 0] == 4).sum()):7d} {times[name]:8.3f} {times[name] / times['goal']:7.3f}x"
-        )
-        per_seed = ", ".join(f"{x:.4f}" for x in a[:, :, 0].mean(axis=1))
-        print(f"  peak by seed 0, 2, 3 = {per_seed}")
+    primary = ("goal", "options_anchor", "opening_options_anchor", "upper_opening_options_anchor")
+    print("Course references: single sample 1.27, goal planner 1.41")
+    for label, names in [
+        ("H100 timing baseline and joint systems", primary),
+        ("Component ablations", [k for k in data if k not in primary] if ablations else []),
+    ]:
+        if not names:
+            continue
+        print("\n" + label)
+        print(f"{'Agent':37}  Peak    Final   Held  Reached  Agent s   Ratio")
+        for name in names:
+            if name not in data:
+                continue
+            a = data[name]
+            peak, final, _ = a.mean(axis=(0, 1))
+            print(
+                f"{name:37} {peak:7.4f} {final:7.4f} {int(a[:, :, 2].sum()):5d} "
+                f"{int((a[:, :, 0] == 4).sum()):7d} {times[name]:8.3f} {times[name] / times['goal']:7.3f}x"
+            )
+            per_seed = ", ".join(f"{x:.4f}" for x in a[:, :, 0].mean(axis=1))
+            print(f"  peak by seed 0, 2, 3 = {per_seed}")
     return data
 
 
@@ -117,12 +169,20 @@ def contrasts(data, pairs, hit):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, default=Path("results/validation-json.zip"))
-    parser.add_argument("--paired", action="store_true")
+    parser.add_argument(
+        "--development", action="store_true", help="Show the five earlier public milestones"
+    )
+    parser.add_argument(
+        "--paired", action="store_true", help="Show component ablations and paired estimates"
+    )
     parser.add_argument("--curves", type=Path, help="Write first-hit data files for the report")
     args = parser.parse_args()
     groups = dict(validation(args.archive))
-    results = summarize(groups)
-    hits = completion(groups, args.curves)
+    if args.development:
+        development()
+    results = summarize(groups, args.paired)
+    if args.paired or args.curves:
+        hits = completion(groups, args.curves)
     if args.paired:
         with open("results/paired-effects.csv", newline="") as stream:
             contrasts(results, csv.DictReader(stream), hits)

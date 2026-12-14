@@ -18,10 +18,10 @@ Tectonic also works. All plot data and screenshots are local. No shell escape or
 ## Edit the draft
 
 - [Introduction](sections/intro.tex), [method](sections/method.tex), [experiments](sections/experiments.tex) and [discussion and disclosures](sections/discussion.tex) contain the text.
-- [Validation](tables/validation.tex) and [training](tables/training.tex) contain the numerical tables. The [submission code](https://github.com/Divyanshudiv/cis6280-final-project/tree/submission) includes the original validation JSONs and the analysis commands.
+- [Progression](tables/validation.tex), [component ablations](tables/ablations.tex) and [training](tables/training.tex) contain the numerical tables. The [submission code](https://github.com/Divyanshudiv/cis6280-final-project/tree/submission) includes the original validation JSONs and the analysis commands.
 - The four screenshots and height traces in Figures 1 and 3 are from training layout 820026 at the fourth saved root. The inspection example is training layout 4103289 at control 600. Simulation coordinates are used for offline analysis.
 - The completion plot uses the first control at which four boxes were reached. From the repository root run the following to regenerate the three plot inputs from the evaluator reports.
 
 ~~~bash
-python scripts/validation_results.py --paired --curves report/figures
+python scripts/validation_results.py --development --paired --curves report/figures
 ~~~

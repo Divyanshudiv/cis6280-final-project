@@ -2,27 +2,41 @@
 
 CIS 6280 · Training track · Four-box stacking
 
-**3.9911 mean peak boxes on public validation.** The agent reached four boxes in 892 of 900 episodes and sustained four in 870. It used 36.38 agent seconds per episode, or 0.897× the measured 16-candidate goal planner on the same H100 PCIe with four workers.
+**Our best joint EMPSO and MCTS system scores 3.9911 mean peak boxes on public validation.** It reaches four boxes in 892 of 900 episodes and holds four without hand contact in 870. The three means are 3.9867, 3.9900 and 3.9967. Mean agent time is 36.38 seconds per episode, or 0.897× the matched goal planner.
 
-[CVPR report source](report/main.tex) · [Original evaluator JSONs](results/validation-json.zip) · [All scores](results/results.csv) · [Paired comparisons](results/paired-effects.csv) · [Exact commands](results/stage5-commands.txt) · [Training and method](docs/contact_planner/README.md)
+[CVPR source](report/main.tex) · [Results](results/results.csv) · [Method progression](results/progression.csv) · [Original evaluator JSONs](results/validation-json.zip) · [Commands](results/stage5-commands.txt) · [Training](docs/contact_planner/README.md)
 
-| Method | Mean peak boxes | Mean final boxes | Agent seconds |
+## From RGB contact guidance to EMPSO and MCTS
+
+MCTS searches over **which box to move** and how to approach it. EMPSO searches over **how to finish the motion** from the starts reached by the planner. The successful trajectories train the motion profile and diffusion policy that the next planner uses.
+
+| Stage | Mean peak | Mean final | Held / 900 |
 |---|---:|---:|---:|
-| Course single diffusion sample | 1.27 | — | — |
-| Course 16-candidate goal planner | 1.41 | — | — |
-| Local goal planner for timing | 1.3489 | 1.1067 | 40.57 |
-| EMPSO with unrestricted box search | 3.9544 | 3.7144 | 38.26 |
-| EMPSO with screened opening search | 3.9678 | 3.9022 | 37.07 |
-| EMPSO with screened search and the support correction | **3.9911** | **3.9267** | **36.38** |
+| Course diffusion sample | 1.27 | — | — |
+| Course goal planner with 16 candidates | 1.41 | — | — |
+| RGB contact guidance | 2.8711 | 2.6589 | 301 |
+| RGB + MCTS, frozen diffusion | 3.1622 | 2.7522 | 229 |
+| EMPSO motion profile and diffusion + MCTS | 3.7378 | 3.2611 | 559 |
+| Add the early outcome predictor | 3.8211 | 3.4422 | 636 |
+| Add fourth-placement prediction and recovery | 3.8578 | 3.4778 | 666 |
+| EMPSO + MCTS with calibrated stereo and ranking at box decisions | 3.9544 | 3.7144 | 791 |
+| EMPSO + screened MCTS | 3.9678 | 3.9022 | 859 |
+| **EMPSO + screened MCTS + visual support check** | **3.9911** | **3.9267** | **870** |
 
-The [course references](assignment/planning/README.md#benchmark-to-beat) are published numbers. Every locally measured row averages the same 300 validation layouts with policy samplers 0, 2 and 3. The final planner's three means are 3.9867, 3.9900 and 3.9967. Public validation informed development and configuration selection.
+The first two rows are the [published references](assignment/planning/README.md#benchmark-to-beat). We measured the remaining rows on the 300 public validation layouts with policy seeds 0, 2 and 3. Public validation informed model selection. The [earlier records](results/development.zip) through 3.8578 are development milestones. The frozen MCTS run used an earlier machine. The other four milestones use diagnostic episode records.
+
+The last three rows come from Stage 5 on one H100 PCIe with four workers. On this device the [timing baseline](results/results.csv) reached 1.3489 peak boxes in 40.57 agent seconds. We use this timing for the compute ratio.
+
+## Component ablations
+
+The [separate ablation table](results/ablations.csv) and [paired comparisons](results/paired-effects.csv) isolate world-model ranking, teacher choice and diffusion tuning. With unrestricted MCTS, changing the full teacher from uniform search to EMPSO adds 0.0478 peak boxes and 121 sustained completions. With the EMPSO policy, screening MCTS instead of letting it override every choice adds 68 sustained completions. The guide alone is already competitive on peak count.
 
 ## Inspect the scores on a CPU
 
 With Python 3.13 and NumPy, run the following from the repository root. This reads the original reports from the ZIP. It checks the configuration and episode list, recomputes the course summaries and pairs each comparison by layout and sampler.
 
 ```bash
-python scripts/validation_results.py --paired
+python scripts/validation_results.py --development --paired
 python scripts/training_results.py
 ```
 

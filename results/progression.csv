@@ -1,0 +1,9 @@
+variant,change,source,seed_0,seed_2,seed_3,mean_max_placed,mean_final_count,strict_out_of_900
+contact,RGB contact guidance with frozen models,Earlier diagnostic records,2.873333,2.926667,2.813333,2.871111,2.658889,301
+contact-mcts,Add world-model MCTS using frozen diffusion,Earlier evaluate.py with different hardware,3.180000,3.190000,3.116667,3.162222,2.752222,229
+empso-full,EMPSO-trained motion profile and denoiser with MCTS,Earlier diagnostic records,3.743333,3.726667,3.743333,3.737778,3.261111,559
+empso-early,Add the early outcome model,Earlier diagnostic records,3.856667,3.790000,3.816667,3.821111,3.442222,636
+fourth,Add fourth-attempt selection and timed recovery,Earlier diagnostic records,3.893333,3.816667,3.863333,3.857778,3.477778,666
+options_anchor,Calibrated stereo reset and forecast ranking only for box order,H100 evaluate.py in validation-json.zip,3.943333,3.963333,3.956667,3.954444,3.714444,791
+opening_options_anchor,Screened opening MCTS with later guide ordering,H100 evaluate.py in validation-json.zip,3.966667,3.966667,3.970000,3.967778,3.902222,859
+upper_opening_options_anchor,Check the support estimate above the base,H100 evaluate.py in validation-json.zip,3.986667,3.990000,3.996667,3.991111,3.926667,870

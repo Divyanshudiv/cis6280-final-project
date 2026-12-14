@@ -1,0 +1,22 @@
+\begin{table*}[t]
+\centering
+\caption{\textbf{Component ablations.} Each row uses the same 900 episodes and timing protocol as the lower block of \cref{tab:validation}. Guide removes world-model ranking. Released restores the supplied diffusion policy while keeping the EMPSO motion models. Uniform changes the search teacher for the motion profile, both outcome predictors and the diffusion policy. The support check is off except where indicated.}
+\label{tab:ablations}
+\small
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllrrrrrrrrr@{}}
+\toprule
+Motion fit & Diffusion & Box choice & Seed 0 & Seed 2 & Seed 3 & Peak & Final & Four & Held & Sec. & Ratio \\
+\midrule
+EMPSO & EMPSO & Guide & 3.9700 & 3.9633 & 3.9667 & 3.9667 & 3.8956 & 880 & 854 & 31.96 & 0.788 \\
+\midrule
+EMPSO & Released & Guide & 3.9700 & 3.9767 & 3.9567 & 3.9678 & 3.8744 & 881 & 843 & 32.23 & 0.794 \\
+EMPSO & Released & MCTS & 3.9400 & 3.9200 & 3.9433 & 3.9344 & 3.6856 & 844 & 773 & 38.39 & 0.946 \\
+EMPSO & Released & Screened MCTS & 3.9733 & 3.9733 & 3.9600 & 3.9689 & 3.8589 & 880 & 839 & 37.03 & 0.913 \\
+\midrule
+Uniform & Uniform & Guide & 3.8500 & 3.8733 & 3.8733 & 3.8656 & 3.5611 & 797 & 724 & 39.54 & 0.974 \\
+Uniform & Uniform & MCTS & 3.9067 & 3.9000 & 3.9133 & 3.9067 & 3.3878 & 819 & 670 & 43.98 & 1.084 \\
+Uniform & Uniform & Screened MCTS & 3.9367 & 3.9533 & 3.9467 & 3.9456 & 3.6811 & 863 & 779 & 42.04 & 1.036 \\
+\bottomrule
+\end{tabular*}
+\end{table*}

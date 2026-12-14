@@ -1,33 +1,32 @@
 \begin{table*}[t]
 \centering
-\caption{\textbf{Four-box stacking on public validation.} The first two rows reproduce the \source{assignment/planning/README.md}{course references}. Each measured row uses all 300 layouts with each of three policy seeds. \emph{Peak} is the grading metric. \emph{Final} is the count at termination. \emph{Four} and \emph{Held} count episodes reaching four and holding four without hand contact for ten controls. Times are mean agent seconds per episode. Ratios use the timed goal planner.}
+\caption{\textbf{From RGB contact guidance to EMPSO and MCTS.}
+Each measured row covers all 300 public layouts and all three samplers. \emph{Peak} is the official metric. \emph{Final} counts boxes at termination. \emph{Four} counts episodes that reach four. \emph{Held} requires four boxes without hand contact for ten consecutive controls. The last row is our best joint system. \Cref{tab:ablations} lists the alternatives used to test its components.}
 \label{tab:validation}
 \small
-\setlength{\tabcolsep}{3.15pt}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllrrrrrrrrr@{}}
+\setlength{\tabcolsep}{2.85pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
 \toprule
- & & & \multicolumn{3}{c}{Peak by policy seed} & \multicolumn{2}{c}{Mean boxes} & \multicolumn{2}{c}{Out of 900} & \multicolumn{2}{c}{Agent time} \\
-\cmidrule(lr){4-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}\cmidrule(l){11-12}
-Motion fit & Diffusion & Box choice & 0 & 2 & 3 & Peak & Final & Four & Held & Sec. & Ratio \\
+ & \multicolumn{3}{c}{Peak by policy seed} & \multicolumn{2}{c}{Mean boxes} & \multicolumn{2}{c}{Out of 900} & \multicolumn{2}{c}{Agent time} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(l){9-10}
+Method & 0 & 2 & 3 & Peak & Final & Four & Held & Sec. & Ratio \\
 \midrule
-\multicolumn{3}{l}{Course diffusion sample} & -- & -- & -- & 1.27 & -- & -- & -- & -- & -- \\
-\multicolumn{3}{l}{Course goal planner (16 candidates)} & -- & -- & -- & 1.41 & -- & -- & -- & -- & -- \\
--- & Released & Goal planner & 1.2800 & 1.3833 & 1.3833 & 1.3489 & 1.1067 & 19 & 12 & 40.57 & 1.000 \\
+Course diffusion sample & -- & -- & -- & 1.27 & -- & -- & -- & -- & -- \\
+Course goal planner (16 candidates) & -- & -- & -- & 1.41 & -- & -- & -- & -- & -- \\
 \midrule
-Uniform & Uniform & Guide & 3.8500 & 3.8733 & 3.8733 & 3.8656 & 3.5611 & 797 & 724 & 39.54 & 0.974 \\
-EMPSO & Released & Guide & 3.9700 & 3.9767 & 3.9567 & 3.9678 & 3.8744 & 881 & 843 & 32.23 & 0.794 \\
-EMPSO & EMPSO & Guide & 3.9700 & 3.9633 & 3.9667 & 3.9667 & 3.8956 & 880 & 854 & 31.96 & 0.788 \\
+\multicolumn{10}{@{}l}{\emph{Development history, earlier public runs}} \\
+RGB contact guidance & 2.8733 & 2.9267 & 2.8133 & 2.8711 & 2.6589 & 371 & 301 & -- & -- \\
+RGB + MCTS, frozen diffusion$^\ast$ & 3.1800 & 3.1900 & 3.1167 & 3.1622 & 2.7522 & 347 & 229 & 36.20 & 1.321 \\
+EMPSO motions and diffusion + MCTS & 3.7433 & 3.7267 & 3.7433 & 3.7378 & 3.2611 & 689 & 559 & -- & -- \\
+\quad + early outcome prediction & 3.8567 & 3.7900 & 3.8167 & 3.8211 & 3.4422 & 747 & 636 & -- & -- \\
+\quad + fourth-placement recovery & 3.8933 & 3.8167 & 3.8633 & 3.8578 & 3.4778 & 780 & 666 & -- & -- \\
 \midrule
-Uniform & Uniform & MCTS & 3.9067 & 3.9000 & 3.9133 & 3.9067 & 3.3878 & 819 & 670 & 43.98 & 1.084 \\
-EMPSO & Released & MCTS & 3.9400 & 3.9200 & 3.9433 & 3.9344 & 3.6856 & 844 & 773 & 38.39 & 0.946 \\
-EMPSO & EMPSO & MCTS & 3.9433 & 3.9633 & 3.9567 & 3.9544 & 3.7144 & 860 & 791 & 38.26 & 0.943 \\
-\midrule
-Uniform & Uniform & Screened & 3.9367 & 3.9533 & 3.9467 & 3.9456 & 3.6811 & 863 & 779 & 42.04 & 1.036 \\
-EMPSO & Released & Screened & 3.9733 & 3.9733 & 3.9600 & 3.9689 & 3.8589 & 880 & 839 & 37.03 & 0.913 \\
-EMPSO & EMPSO & Screened & 3.9667 & 3.9667 & 3.9700 & 3.9678 & 3.9022 & 881 & 859 & 37.07 & 0.914 \\
-\midrule
-EMPSO$^\dagger$ & EMPSO & \textbf{Screened} & 3.9867 & 3.9900 & 3.9967 & \textbf{3.9911} & 3.9267 & 892 & 870 & 36.38 & 0.897 \\
+\multicolumn{10}{@{}l}{\emph{Official Stage 5 comparison on one H100 PCIe, four workers}} \\
+Timed goal planner & 1.2800 & 1.3833 & 1.3833 & 1.3489 & 1.1067 & 19 & 12 & 40.57 & 1.000 \\
+EMPSO + unrestricted MCTS & 3.9433 & 3.9633 & 3.9567 & 3.9544 & 3.7144 & 860 & 791 & 38.26 & 0.943 \\
+EMPSO + screened MCTS & 3.9667 & 3.9667 & 3.9700 & 3.9678 & 3.9022 & 881 & 859 & 37.07 & 0.914 \\
+\textbf{EMPSO + screened MCTS + support check} & 3.9867 & 3.9900 & 3.9967 & \textbf{3.9911} & 3.9267 & 892 & 870 & 36.38 & 0.897 \\
 \bottomrule
 \end{tabular*}
-\smallnote{The motion fit includes the profile and two outcome models. MCTS can change any eligible box decision. Screened MCTS may change only the opening. $^\dagger$The visual support correction is enabled.}
+\smallnote{$^\ast$This early MCTS run used the course evaluator on different hardware with a 27.41\,s goal reference. Other early rows use diagnostic episode records. Only the lower block and \cref{tab:ablations} share the 40.57\,s timing reference.}
 \end{table*}

@@ -3,8 +3,7 @@ How should a robot use search when a grasp takes hundreds of controls and its wo
 We study this question in four-box stacking from two RGB views.
 During training, we use exponentially weighted momentum particle swarm optimization (EMPSO) to search over complete pick-and-place motions in simulation. We distill the successful replays into a motion predictor and a diffusion policy.
 At inference, Monte Carlo tree search (MCTS) uses a frozen world model to compare boxes and approaches. A learned estimate of the final stack screens proposed changes to the opening move.
-With unrestricted MCTS, EMPSO training improves the mean peak stack from 3.907 to 3.954 boxes over equal-budget uniform search.
-Restricting when the planner can change the order improves sustained success from 791 to 859 of 900 episodes. After a correction to visual tracking, the full system reaches \textbf{3.991} mean boxes on public validation at \textbf{0.897}$\times$ the agent time of the supplied goal planner.
+In development, RGB contact guidance reaches 2.871 peak boxes. Adding MCTS raises the mean to 3.162, and learning motions and diffusion proposals with EMPSO brings it to 3.738. In a matched comparison under unrestricted MCTS, the EMPSO teacher adds 0.048 boxes over equal-budget uniform search. With screened MCTS and a visual support check, our joint system reaches \textbf{3.991} mean boxes on public validation at \textbf{0.897}$\times$ the agent time of the supplied goal planner.
 \end{abstract}
 
 \input{figures/pipeline}
@@ -15,8 +14,8 @@ A robot that misses a grasp can try again. A robot that knocks the bottom box ou
 
 Consider the last placement in \cref{fig:teaser}. To compare two grasps we would like to know whether the fingers close around the box, whether it clears the tower, and whether the tower survives release. Our planner forecasts 80 controls. The successful motion lasts 355. Even a perfect forecast over this interval would leave the outcome of the placement unresolved.
 
-We test two hypotheses. First, a small number of complete physical replays can teach a diffusion policy which motions to propose. Second, short visual forecasts can help choose among these motions if we account for the effect of that choice on the remaining stack. We study the two questions separately by changing the training teacher, the denoiser, and the rule for ranking boxes.
+We test two hypotheses. First, a small set of physical replays can teach a diffusion policy which motions to propose. Second, short forecasts can help select a box if we account for how that choice affects the remaining stack. We vary the teacher, denoiser and ranking rule separately.
 
 Our approach builds on diffusion policies that generate sequences of actions from visual observations~\cite{chi,chen}. Predictive models in embedding space let us compare the consequences of actions without rendering images~\cite{lewm}. We use the supplied encoder and dynamics predictor throughout. We move the expensive part of search to training, where we can reset the simulator and compare complete motions from the same state.
 
-EMPSO improves sustained completion over uniform search under all three planning rules. The benefit of ranking depends on the proposals. With our trained policy, visual ordering already performs well and letting the tree change every decision can hurt.
+The EMPSO teacher improves sustained completion over uniform search under all three planning rules. The value of ranking depends on the quality of the proposals. With a strong visual guide, allowing the tree to change every choice can hurt.

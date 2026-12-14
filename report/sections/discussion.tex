@@ -1,19 +1,20 @@
 \section{Discussion}
-A short forecast and a complete physical replay answer different questions. The physical teacher finds motions that leave time for later attempts. The world model can evaluate the beginning of an approach online. In our experiments MCTS works best when we limit how often it can overturn the visual guide. With a strong guide the improvement over skipping forecasts is small. A useful next experiment would compare forecasts that extend through release under the same wall-time budget.
+MCTS supplies training states and tests which box to move. EMPSO evaluates complete motions beyond the model's forecast horizon. The resulting agent reaches the fourth box sooner, leaving time to retry a grasp. With this policy we get the best tree performance by reconsidering the opening, though the advantage over guide order is small. A natural next test is to forecast through release under the same time budget.
 
 \paragraph{Scope and data.}
-The system relies on fixed camera geometry, a known box inventory, scripted contact and recovery, and the supplied RGB goal sequence. Changes to the hand, camera placement or inventory would require new calibration. Physical state, target membership, replay and simulator labels enter offline training and analysis. During evaluation the agent uses visual inputs, fixed parameters and its own command history. The sampler seed initializes random draws. No physics replay or simulator state enters the agent at evaluation.
+The hand, cameras, inventory and scripted grasp templates are task specific. Different hardware would require calibration. The simulator supplies physical states and labels during offline training and analysis. At evaluation the agent uses RGB observations, supplied visual goals, fixed parameters and its command history. Only random draws depend on the sampler seed.
 
-Our new motion, fourth-placement, stereo and order fits draw from disjoint pools of 16, 64, 4,096 and 64 training layouts. We found no shared scene identifiers or identical box arrangements with public validation in the recorded training studies. Three fixed visual heads for count and release, manipulation stages and branch value were trained earlier in this project with simulator labels. Their weights match commit \texttt{9e25c9e}. The original training lists and fitting scripts for those heads were unavailable, so we cannot independently verify their split. Public results informed the design of the early predictor, recovery and other comparisons.
+Motion, fourth-placement, stereo and order fits draw from disjoint pools of 16, 64, 4,096 and 64 training layouts. We found no shared identifiers or identical box arrangements with validation in the recorded studies. The three fixed visual heads were trained earlier with simulator labels. Their weights match commit \texttt{9e25c9e}. We cannot verify their original split because the fitting scripts and scene lists are unavailable. Public results informed early prediction, recovery and configuration selection.
 
 \paragraph{Reproducing the results.}
 The \href{\codeURL}{submission branch} contains the model updates, \source{results/stage5-commands.txt}{exact Stage 5 commands for each row}, and \source{results/validation-json.zip}{original evaluator reports}. Run the following from the checkout after the \source{README.md}{setup and restoration steps}.
-\begin{flushleft}
+\par\smallskip\noindent\begin{minipage}{\linewidth}\raggedright
 \footnotesize\ttfamily
-python scripts/validation\_results.py --paired\\
-python scripts/training\_results.py --denoising
-\end{flushleft}
-The first command computes the measured rows of \cref{tab:validation}, paired intervals and first arrivals. The second computes \cref{tab:teacher} and summarizes the training checks. Evaluator metadata identifies the research checkout at \texttt{f6883a6} with local changes. The submission branch packages those changes and the trained model updates.
+python scripts/validation\_results.py \textbackslash\\
+\quad -{}-development -{}-paired\\
+python scripts/training\_results.py -{}-denoising
+\end{minipage}\par\smallskip\noindent
+The first command reads the \source{results/development.zip}{earlier records} and official reports for \cref{tab:validation,tab:ablations}, paired intervals and first arrivals. The second computes \cref{tab:teacher} and summarizes the training checks. Evaluator metadata identifies the research checkout at \texttt{f6883a6} with local changes. The submission branch packages those changes and the trained model updates.
 
 \paragraph{AI use.}
 We used OpenAI Codex to develop and implement experiments, run training and evaluation, analyze failures, check the saved results, and draft the text, figures and LaTeX. The illustrated scenes come from recorded training replays.

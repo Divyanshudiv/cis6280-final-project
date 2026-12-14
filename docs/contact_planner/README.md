@@ -75,3 +75,28 @@ python -m assignment.training.training.final_replication --workers 4
 ~~~
 
 The auxiliary studies listed above use the training split. Public validation results informed design and configuration choices. The agent has no access to the evaluator reports or training records during an episode.
+
+## Development history
+
+The [progression table](../../results/progression.csv) summarizes five earlier stages followed by the three joint Stage 5 systems. To reproduce the numbers directly from the stored outcomes, use
+
+~~~bash
+python scripts/validation_results.py --development
+~~~
+
+[Development evidence](../../results/development.zip) includes all six original JSONs for the older goal planner and frozen contact MCTS, plus the scoring fields of four 900-episode diagnostic runs. The earlier goal planner used 27.41 agent seconds per episode, and frozen contact MCTS used 36.20 seconds, a ratio of 1.321. The other four rows used the research rollout wrapper, so we exclude them from the matched compute comparison. The diagnostic sequence starts with visual contact guidance, then adds EMPSO motion and diffusion to MCTS, early outcome prediction and fourth-placement recovery. For the last three methods the H100 runs use calibrated vision and rank at box decisions.
+
+The earlier evaluator settings are shown here. Rerunning them on a different device or a later revision can change the results.
+
+~~~bash
+policy=checkpoints/policy/df-smwm-c1-sigma04/policy.pt
+world=checkpoints/jepa/smwm-c3/model.pt
+goals=dataset/goals/scripted-val300-every80/goals.npz
+benchmark=(--world-model "$world" --goals "$goals" --split val --start-seed 100000
+           --scenes 300 --target-count 4 --horizon 1795 --sample-seeds 0 2 3 --gpus 0 --workers 1)
+python -m assignment.training.planning.evaluate "$policy" "${benchmark[@]}" \
+  --kind goal --configs '{"candidates":16,"generate":16,"execute":1,"tau":0.25}' \
+  --out-dir outputs/goal-benchmark
+python -m assignment.training.planning.evaluate "$policy" "${benchmark[@]}" \
+  --kind contact-mcts --configs '{}' --out-dir outputs/mcts-benchmark
+~~~
