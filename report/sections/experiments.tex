@@ -1,7 +1,7 @@
-\section{Experiments}
+\section{Official results on public validation}
 \label{sec:experiments}
 \paragraph{Protocol.}
-We follow Stage 5 of the CIS 6280 Training track. For each of the 300 public validation layouts we run sampler seeds 0, 2 and 3. For layout $\ell$, seed $s$ and control $t$, let $c_{\ell st}$ denote the number of boxes in the goal stack. The official score is
+We follow Stage 5 of the CIS 6280 Training track. For each of the 300 public validation layouts we run sampler seeds 0, 2 and 3. For layout $\ell$, seed $s$ and control $t$, let $c_{\ell st}$ denote the number of boxes in the goal stack. The validation score is
 \begin{equation}
 M=\frac{1}{900}\sum_{\ell=1}^{300}\sum_{s\in\{0,2,3\}}\max_t c_{\ell st}.
 \end{equation}
@@ -13,7 +13,7 @@ The early contact planner used the frozen diffusion policy and ranked action seq
 \paragraph{Best joint result.}
 Our EMPSO and screened MCTS agent with the support check achieves $3592/900=3.9911$ boxes (\cref{tab:validation}). It averages 36.38 agent seconds, compared with 40.57 for the goal planner, a ratio of $0.897$ against the course limit of $3$. In eight episodes the stack peaks at three. In a further 22 it reaches four but fails to maintain a released tower. The mean final count is 3.9267.
 
-We pair episodes by layout and policy seed. Each 95\% interval uses the percentile method over 20,000 resamples of 300 layouts, keeping each seed triplet together. Public validation informed development and model selection. The intervals do not correct for selection or multiple comparisons.
+We pair episodes by layout and policy seed. Each 95\% interval uses the percentile method over 20,000 resamples of 300 layouts, keeping each seed triplet together. We used public validation for development and model selection. The intervals do not correct for selection or multiple comparisons. The course evaluates performance and bonus points separately on 100 held-out layouts with their own baseline. These results were unavailable at code freeze.
 
 \subsection{A. When does world-model ranking help?}
 We compare three ways of choosing a box (\cref{tab:validation,tab:ablations}). The guide skips all future-state forecasts. Unrestricted MCTS may change any choice. Screened MCTS may change the opening after checking the complete order. All three use the same visual encoder, subgoals, count and release check for recovery, and rule for selecting the nearest diffusion block. We first disable the support correction for the full comparison of three ordering rules and three policy settings.
@@ -22,7 +22,8 @@ With the EMPSO student, unrestricted search achieves 3.9544 peak boxes and 791 s
 
 When does a forecast help? With the uniform teacher, screened MCTS improves on guide order by $0.0800$ peak boxes $[0.0433,0.1189]$ and 55 sustained completions. With the EMPSO student the guide already reaches 3.9667. The tree improves peak count in three episodes, ties in 895 and loses in two, a change of $+0.0011$ $[-0.0044,0.0078]$. The stronger motion policy leaves less room for ranking to help.
 
-\IfFileExists{sections/ranking.tex}{\input{sections/ranking}}{}
+\paragraph{Ranking in the submitted system.}
+We repeat the comparison with the visual support check enabled. Screened MCTS reaches 3.9911 peak boxes and sustains 870 stacks. Guide order reaches 3.9900 and sustains 865. Ranking costs 4.43 additional agent seconds per episode. The support check recovers the same 21 peak boxes under both ordering rules, leaving the paired effect of ranking unchanged. At this level of performance we cannot establish a reliable gain in peak count from ranking alone.
 
 \paragraph{Which part of the screen matters?}
 On 96 training layouts we let the tree alone, the complete-order score alone or the screened tree choose the first box. The guide takes over thereafter. All three reach four every time, but sustain the stack in 87, 94 and 96 episodes, respectively. Screening at every decision gives 95. These controls are exploratory because we designed some after inspecting this group.
@@ -57,4 +58,3 @@ After withdrawing the hand, the guide confirms a placement if the fitted center 
 We retain the previous target above the base if the geometric check fails. The placement decision stays unchanged. The same tolerances apply to all colors and layouts. On 512 training layouts this changes four episodes and raises sustained completions from 486 to 490. We replay all potential interventions and audit 24 unaffected layouts.
 
 On public validation this change raises screened MCTS from 3.9678 to 3.9911. All 21 extra peak boxes come from 11 episodes on four layouts. The benefit on new scenes will depend on how often this failure occurs.
-\IfFileExists{sections/replication.tex}{\input{sections/replication}}{}

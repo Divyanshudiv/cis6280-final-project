@@ -5,13 +5,14 @@ import hashlib
 import json
 import math
 import os
-from pathlib import Path
+import shlex
 import shutil
-from statistics import mean
 import subprocess
 import sys
 import tempfile
 import zipfile
+from pathlib import Path
+from statistics import mean
 
 EVIDENCE = Path("docs/contact_planner/evaluation")
 BASE = Path("checkpoints/policy/df-smwm-c1-sigma04/policy.pt")
@@ -19,6 +20,7 @@ WORLD = Path("checkpoints/jepa/smwm-c3/model.pt")
 GOALS = Path("dataset/goals/scripted-val300-every80/goals.npz")
 SAMPLERS = (0, 2, 3)
 OUT = Path("outputs/submission-v1")
+FROZEN_ARM = "upper_opening_options_anchor"
 EVALUATOR = Path("assignment/training/planning/evaluate.py")
 CENTER_CHECKS = {"bounded": True, "upper": "upper"}
 CENTER_ARMS = {f"{key}_{base}": (base, mode) for key, mode in CENTER_CHECKS.items()
@@ -99,9 +101,12 @@ def restore_uniform(root):
     return target
 
 
-def restore(root):
+def restore(root, *, validation=True):
     for line in (EVIDENCE.parent / "weights.sha256").read_text().splitlines():
         digest, path = line.split()
+        # The course supplies a separate goal archive for the held-out run.
+        if not validation and Path(path) == GOALS:
+            continue
         verify(Path(path), digest)
     hashes = json.loads((EVIDENCE / "fourth-closeout-selection.json").read_text())["hashes"]
     target = root / "m"
@@ -306,6 +311,8 @@ def main():
                         default=["goal", "full", "unranked"])
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--restore-only", action="store_true")
+    mode.add_argument("--restore-agent", action="store_true",
+                      help="Restore the frozen agent and print its evaluator arguments without loading validation goals")
     parser.add_argument("--smoke", action="store_true")
     mode.add_argument("--verify-only", action="store_true",
                       help="Read original reports without restoring weights or writing files")
@@ -314,7 +321,12 @@ def main():
     if args.verify_only:
         summarize(args, args.out / "m")
         return
-    model = restore(args.out)
+    model = restore(args.out, validation=not args.restore_agent)
+    if args.restore_agent:
+        policy, kind, config = configuration(model, FROZEN_ARM)
+        print(shlex.join([str(policy), "--world-model", str(WORLD), "--kind", kind,
+                          "--configs", json.dumps(config, separators=(",", ":"))]))
+        return
     if args.restore_only or any(name.startswith("uniform_") for name in args.arms):
         restore_uniform(args.out)
     print("Verified released inputs, trained policy, motion models and stereo calibration", flush=True)

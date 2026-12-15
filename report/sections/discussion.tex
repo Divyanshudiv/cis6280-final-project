@@ -7,7 +7,7 @@ The hand, cameras, inventory and scripted grasp templates are task specific. Dif
 Motion, fourth-placement, stereo and order fits draw from disjoint pools of 16, 64, 4,096 and 64 training layouts. We found no shared identifiers or identical box arrangements with validation in the recorded studies. The three fixed visual heads were trained earlier with simulator labels. Their weights match commit \texttt{9e25c9e}. We cannot verify their original split because the fitting scripts and scene lists are unavailable. Public results informed early prediction, recovery and configuration selection.
 
 \paragraph{Reproducing the results.}
-The \href{\codeURL}{submission branch} contains the model updates, \source{results/stage5-commands.txt}{exact Stage 5 commands for each row}, and \source{results/validation-json.zip}{original evaluator reports}. Run the following from the checkout after the \source{README.md}{setup and restoration steps}.
+For the held-out run we freeze the configuration \texttt{upper\_opening\_options\_anchor}. The \href{\codeURL}{submission branch} contains the model updates, \source{results/stage5-commands.txt}{Stage 5 commands for the matched runs}, and \source{results/validation-json.zip}{original evaluator reports}. Run the following from the checkout after the \source{README.md}{setup and restoration steps}.
 \par\smallskip\noindent\begin{minipage}{\linewidth}\raggedright
 \footnotesize\ttfamily
 python scripts/validation\_results.py \textbackslash\\

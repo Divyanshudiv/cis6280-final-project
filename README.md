@@ -29,7 +29,9 @@ The last three rows come from Stage 5 on one H100 PCIe with four workers. On thi
 
 ## Component ablations
 
-The [separate ablation table](results/ablations.csv) and [paired comparisons](results/paired-effects.csv) isolate world-model ranking, teacher choice and diffusion tuning. With unrestricted MCTS, changing the full teacher from uniform search to EMPSO adds 0.0478 peak boxes and 121 sustained completions. With the EMPSO policy, screening MCTS instead of letting it override every choice adds 68 sustained completions. The guide alone is already competitive on peak count.
+The [ablation table](results/ablations.csv) and [paired comparisons](results/paired-effects.csv) isolate world-model ranking, teacher choice and diffusion tuning. With unrestricted MCTS, changing the teacher from uniform search to EMPSO adds 0.0478 peak boxes and 121 sustained completions. With the EMPSO policy, screening MCTS adds 68 sustained completions over unrestricted search.
+
+In the submitted configuration, removing world-model ranking gives 3.9900 peak boxes and 865 sustained completions. Screened MCTS wins on peak in three episodes, ties in 895 and loses in two. The 95% layout bootstrap interval for the mean difference spans −0.0044 to +0.0078. The strongest evidence for ranking comes from the uniform-search policy, where screening adds 0.0800 peak boxes over the visual guide.
 
 ## Inspect the scores on a CPU
 
@@ -44,7 +46,7 @@ The training command checks the four candidate fitting pools and recomputes the 
 
 The original JSON field `code` records the working checkout at run time, based on `f6883a6` with local edits. This branch contains the actual inference code and model updates. The evaluator JSONs retain their original contents. The controller never loads the reports.
 
-## Run the benchmark
+## Run public validation
 
 The [setup script](scripts/setup.sh) uses uv and fetches the pinned Sharpa assets. The two released checkpoints and the original goal archive come from the course. The two diffusion updates are stored as binary patches against the supplied policy. Restoration needs Git.
 
@@ -64,6 +66,18 @@ python scripts/benchmark_training.py --gpu 0 --workers 4 \
 ```
 
 The launcher runs [Stage 5](assignment/training/planning/evaluate.py) with 300 scenes, four targets, 1,795 controls, a resolution of 128 per camera and sampler seeds 0, 2 and 3. It uses the same CUDA graph option for every agent. See the [full command list](results/stage5-commands.txt) for the combined command and the individual alternatives. Run either the combined command or the selected individual ones.
+
+## Frozen agent for the held-out run
+
+Our submitted configuration is `upper_opening_options_anchor`. Check out the submitted commit, follow the setup and checkpoint download above, and run the following from the repository root. This verifies the model weights and prints the agent arguments for `evaluate.py`. It needs no validation dataset and runs no episodes.
+
+```bash
+python scripts/benchmark_training.py --restore-agent
+```
+
+Use the printed checkpoint, world model, kind and config in the course's December 15 command. Supply the new `goals.npz` and keep the course's 100 held-out scenes, seeds 0, 2 and 3, horizon, targets and metric. The repository's `test` split is a different set of scenes. Keep the three original JSON reports separate from validation and submit them by December 17.
+
+Performance and bonus rankings use the mean of the three held-out `mean_max_placed` values. The performance gain is relative to the supplied held-out baseline. Check that mean `agent_s` stays within 3× the baseline planner on the same GPU. Both held-out measurements were pending at code freeze.
 
 ## What changes
 

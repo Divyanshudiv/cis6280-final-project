@@ -139,9 +139,53 @@ def denoising(keys):
             print(f"  {name:25} {mean(losses):.6f}")
 
 
-def diagnostics():
+def replication(folder):
+    """Summarize an optional complete train-only replication without using its results for selection."""
+    from assignment.training.training.final_replication import (
+        METHODS,
+        SAMPLER,
+        SEEDS,
+        inputs,
+        read,
+    )
+
+    done = read(folder / "complete.json")
+    run = read(folder / "layouts.json")
+    require(run == inputs("upper", run["goals_sha256"]), "Wrong training replication inputs")
+    group = {"seeds": SEEDS, "outcomes": {}, "first_box": {}, "commands_match": {}}
+    commands = {}
+    for name in METHODS:
+        require(done["totals"][name] == len(SEEDS), "Incomplete replication")
+        rows = [read(folder / name / f"{seed}.json") for seed in SEEDS]
+        cfg = run["settings"][name]["config"]
+        require(
+            all(
+                r["scene_seed"] == seed and r["sample_seed"] == SAMPLER and r["config"] == cfg
+                for seed, r in zip(SEEDS, rows)
+            ),
+            "Replication configuration mismatch",
+        )
+        group["outcomes"][name] = [
+            [
+                r["max_placed"],
+                r["final_count"],
+                int(r["success"]),
+                r["stage_steps"][3] if r["max_placed"] == 4 else None,
+            ]
+            for r in rows
+        ]
+        group["first_box"][name] = [r["first_box"] for r in rows]
+        commands[name] = [r["blocks_sha256"] for r in rows]
+    for name in METHODS:
+        group["commands_match"][name] = [a == b for a, b in zip(commands["full"], commands[name])]
+    return group
+
+
+def diagnostics(replication_dir):
     with gzip.open(RECORDS / "diagnostics.json.gz") as file:
         data = json.load(file)
+    if replication_dir is not None:
+        data["replication"] = replication(replication_dir)
     early = data["early"]
     training([r[0] for r in early])
     for label, col in (("base", 2), ("early model", 3)):
@@ -177,6 +221,13 @@ def diagnostics():
             for arm in ("uniform", "released", "guide"):
                 pairs = list(zip(scores["full"], scores[arm]))
                 gains = np.array([a[0] - b[0] for a, b in pairs])
+                picks = group["first_box"]
+                switches = sum(a != b for a, b in zip(picks["full"], picks[arm]))
+                agreement = sum(group["commands_match"][arm])
+                print(
+                    f"Full vs {arm}: {switches} different openings, {agreement} identical command sequences, "
+                    f"{(gains > 0).sum()} peak wins and {(gains < 0).sum()} losses"
+                )
                 saved = [b[3] - a[3] for a, b in pairs if a[0] == b[0] == 4]
                 rng = np.random.default_rng(6280)
                 draws = rng.choice(gains, size=(20000, n)).mean(1)
@@ -190,10 +241,13 @@ def diagnostics():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--denoising", action="store_true", help="Measure the restored policies on CPU")
+    parser.add_argument(
+        "--replication-dir", type=Path, help="Include the optional completed 300-layout CPU study"
+    )
     args = parser.parse_args()
     fit_pools()
     keys = teachers()
-    diagnostics()
+    diagnostics(args.replication_dir)
     if args.denoising:
         denoising(keys)
 

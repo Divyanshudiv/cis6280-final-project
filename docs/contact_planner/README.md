@@ -2,7 +2,7 @@
 
 ## Offline motion search
 
-Use the environment and course downloads from the [setup](../../README.md#run-the-benchmark). The original 24 layouts come from the course training split, beginning at 820000. The first 16 supply fit examples. The other eight support the teacher comparison. These commands collect the MCTS decision points and start a separate fit. The precomputed updates in this branch suffice for evaluation.
+Use the environment and course downloads from the [setup](../../README.md#run-public-validation). The original 24 layouts come from the course training split, beginning at 820000. The first 16 supply fit examples. The other eight support the teacher comparison. These commands collect the MCTS decision points and start a separate fit. The precomputed updates in this branch suffice for evaluation.
 
 ```bash
 python -m assignment.training.planning.goals --out outputs/box-choice-pilot/goals \
@@ -72,6 +72,7 @@ export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 python -m assignment.training.planning.goals --split train --start-seed 7834000 --scenes 300 \
   --every 80 --stages 4 --horizon 1795 --resolution 128 --workers 4 --out outputs/final-replication-v1/goals
 python -m assignment.training.training.final_replication --workers 4
+python scripts/training_results.py --replication-dir outputs/final-replication-v1
 ~~~
 
 The auxiliary studies listed above use the training split. Public validation results informed design and configuration choices. The agent has no access to the evaluator reports or training records during an episode.
